@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SignalBot.Core\SignalBot.Core.csproj" />
+    <ProjectReference Include="..\SignalBot.MarketData\SignalBot.MarketData.csproj" />
+    <ProjectReference Include="..\SignalBot.Levels\SignalBot.Levels.csproj" />
+    <ProjectReference Include="..\SignalBot.Absorption\SignalBot.Absorption.csproj" />
+    <ProjectReference Include="..\SignalBot.Signals\SignalBot.Signals.csproj" />
+    <ProjectReference Include="..\SignalBot.Journal\SignalBot.Journal.csproj" />
+    <ProjectReference Include="..\SignalBot.Alerts\SignalBot.Alerts.csproj" />
+  </ItemGroup>
+</Project>
