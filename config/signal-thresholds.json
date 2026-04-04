@@ -1,0 +1,16 @@
+{
+  "Weights": {
+    "Strength": 0.35,
+    "Absorption": 0.40,
+    "Liquidity": 0.15,
+    "Context": 0.10
+  },
+  "MinFinalScore": 7.5,
+  "CooldownSeconds": 120,
+  "MaxSignalsPerSymbolPerDay": 10,
+  "Liquidity": {
+    "ReloadWeight": 0.4,
+    "PullWeight": 0.3,
+    "PersistenceWeight": 0.3
+  }
+}

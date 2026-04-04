@@ -1,0 +1,24 @@
+[
+  {
+    "Symbol": "ES",
+    "TickSize": 0.25,
+    "TickValue": 12.50,
+    "MaxDistanceTicks": 20,
+    "TargetRatio": 2.0,
+    "SierraSymbol": "ESM26",
+    "DtcHost": "127.0.0.1",
+    "DtcPort": 11099,
+    "DtcSymbolId": 1
+  },
+  {
+    "Symbol": "NQ",
+    "TickSize": 0.25,
+    "TickValue": 5.00,
+    "MaxDistanceTicks": 20,
+    "TargetRatio": 2.0,
+    "SierraSymbol": "NQM26",
+    "DtcHost": "127.0.0.1",
+    "DtcPort": 11099,
+    "DtcSymbolId": 2
+  }
+]
