@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Intentionally does NOT opt out of banned symbols — used to verify the analyzer fires. -->
+</Project>

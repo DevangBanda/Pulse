@@ -1,0 +1,13 @@
+; BannedSymbols.txt — enforced on all logic assemblies (Core, Journal, Signals, Adapters, Alerts, Infra).
+; App and test projects opt out via <EnforceBannedSymbols>false</EnforceBannedSymbols>.
+;
+; Determinism rule: all time must come from IClock, never from wall-clock APIs.
+
+P:System.DateTime.Now;Use IClock.UtcNow instead — DateTime.Now is wall-clock and non-deterministic.
+P:System.DateTime.UtcNow;Use IClock.UtcNow instead — DateTime.UtcNow is non-deterministic on replay paths.
+T:System.Diagnostics.Stopwatch;Stopwatch is non-deterministic. Measure latency via IClock or counters.
+M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken);Task.Delay is non-deterministic. Use cancellation tokens and IClock-driven loops.
+M:System.Threading.Tasks.Task.Delay(System.Int32);Task.Delay is non-deterministic. Use cancellation tokens and IClock-driven loops.
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.Threading.CancellationToken);Task.Delay is non-deterministic. Use cancellation tokens and IClock-driven loops.
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan);Task.Delay is non-deterministic. Use cancellation tokens and IClock-driven loops.
+T:System.Random;System.Random is non-deterministic. Pass a seeded Random instance if randomness is required.

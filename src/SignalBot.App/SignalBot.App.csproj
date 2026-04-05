@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <EnforceBannedSymbols>false</EnforceBannedSymbols>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\SignalBot.Core\SignalBot.Core.csproj" />

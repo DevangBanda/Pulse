@@ -27,6 +27,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SignalBot.UnitTests", "test
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SignalBot.IntegrationTests", "tests\SignalBot.IntegrationTests\SignalBot.IntegrationTests.csproj", "{C6053804-FD26-41A2-A165-7734FA01634D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SignalBot.AnalyzerTests", "tests\SignalBot.AnalyzerTests\SignalBot.AnalyzerTests.csproj", "{D4067121-C6FA-4C11-9FC6-C59FD7F68353}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -76,6 +78,10 @@ Global
 		{C6053804-FD26-41A2-A165-7734FA01634D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C6053804-FD26-41A2-A165-7734FA01634D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C6053804-FD26-41A2-A165-7734FA01634D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D4067121-C6FA-4C11-9FC6-C59FD7F68353}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D4067121-C6FA-4C11-9FC6-C59FD7F68353}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D4067121-C6FA-4C11-9FC6-C59FD7F68353}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D4067121-C6FA-4C11-9FC6-C59FD7F68353}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{F8EC785D-8872-4F8D-B693-D61A9FB92951} = {48FA0F12-1798-4E44-977A-EABCA68487D2}
@@ -88,5 +94,6 @@ Global
 		{4B16F517-5919-47BD-92ED-B413A72D6ACB} = {48FA0F12-1798-4E44-977A-EABCA68487D2}
 		{2D4958D6-3A5B-4445-A8AC-F87ACF87C4F3} = {37E6BD67-B731-4786-ACC9-C90688F4FEB6}
 		{C6053804-FD26-41A2-A165-7734FA01634D} = {37E6BD67-B731-4786-ACC9-C90688F4FEB6}
+		{D4067121-C6FA-4C11-9FC6-C59FD7F68353} = {37E6BD67-B731-4786-ACC9-C90688F4FEB6}
 	EndGlobalSection
 EndGlobal

@@ -8,5 +8,13 @@
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Default: enforce banned symbols on all production logic assemblies.
+         Test projects and App set <EnforceBannedSymbols>false</EnforceBannedSymbols> to opt out. -->
+    <EnforceBannedSymbols Condition="'$(EnforceBannedSymbols)' == ''">true</EnforceBannedSymbols>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(EnforceBannedSymbols)' == 'true'">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="3.3.4" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)build/BannedSymbols.txt" />
+  </ItemGroup>
 </Project>
