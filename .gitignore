@@ -4,7 +4,7 @@ node_modules/
 web/dist/
 src/SignalBot.App/wwwroot/assets/
 src/SignalBot.App/wwwroot/index.html
-data/
+/data/
 logs/
 *.user
 .vs/
