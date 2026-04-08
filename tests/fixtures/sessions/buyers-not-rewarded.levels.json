@@ -1,0 +1,7 @@
+{
+  "date": "2026-06-28",
+  "levels": [
+    { "source_symbol": "SPX", "trade_symbol": "ES", "level": 6425.00,
+      "type": "CALL_WALL", "bias": "RESISTANCE", "strength": 9, "notes": "golden fixture" }
+  ]
+}
