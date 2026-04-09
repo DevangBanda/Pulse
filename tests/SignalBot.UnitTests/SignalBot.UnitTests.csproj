@@ -17,5 +17,6 @@
     <ProjectReference Include="..\..\src\SignalBot.Journal\SignalBot.Journal.csproj" />
     <ProjectReference Include="..\..\src\SignalBot.Levels\SignalBot.Levels.csproj" />
     <ProjectReference Include="..\..\src\SignalBot.MarketData\SignalBot.MarketData.csproj" />
+    <ProjectReference Include="..\..\src\SignalBot.Signals\SignalBot.Signals.csproj" />
   </ItemGroup>
 </Project>
