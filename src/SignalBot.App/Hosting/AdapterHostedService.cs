@@ -39,7 +39,7 @@ public sealed class AdapterHostedService : IHostedService
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         _log.LogInformation("Starting market-data adapter for {Symbols}.", string.Join(",", _symbols));
-        await _adapter.StartAsync(_symbols, _cts.Token);
+        await _adapter.StartAsync(_symbols, cancellationToken);
         _pumpTask = Task.Run(() => PumpAsync(_cts.Token));
         _loopTask = Task.Run(() => _loop.RunAsync(_cts.Token));
     }
@@ -47,7 +47,22 @@ public sealed class AdapterHostedService : IHostedService
     private async Task PumpAsync(CancellationToken ct)
     {
         await foreach (var ev in _adapter.Events.ReadAllAsync(ct))
-            await _input.Writer.WriteAsync(ev, ct);
+        {
+            try
+            {
+                await _input.Writer.WriteAsync(ev, ct);
+            }
+            catch (ChannelClosedException)
+            {
+                // channel was completed before pump finished → exit cleanly
+                return;
+            }
+            catch (OperationCanceledException)
+            {
+                // pump cancelled → exit cleanly
+                return;
+            }
+        }
         _input.Writer.TryComplete(); // adapter stream ended → let the loop drain.
     }
 
@@ -56,7 +71,7 @@ public sealed class AdapterHostedService : IHostedService
         await _adapter.StopAsync(cancellationToken);
         _input.Writer.TryComplete();
         _cts.Cancel();
-        if (_pumpTask is not null) await Task.WhenAny(_pumpTask, Task.Delay(2000, cancellationToken));
-        if (_loopTask is not null) await Task.WhenAny(_loopTask, Task.Delay(2000, cancellationToken));
+        if (_pumpTask is not null) await Task.WhenAny(_pumpTask, Task.Delay(2000));
+        if (_loopTask is not null) await Task.WhenAny(_loopTask, Task.Delay(2000));
     }
 }
