@@ -46,8 +46,14 @@ public sealed class SignalFilter
 public sealed class SignalRow
 {
     public Guid Id { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
     public required string Symbol { get; set; }
+    public required string Direction { get; set; }
+    public required string SetupType { get; set; }
+    public Guid? LevelId { get; set; }
     public decimal LevelPrice { get; set; }
-    public double FinalScore { get; set; }
-    public DateTime TimestampUtc { get; set; }
+    public double Score { get; set; }
+    public required string FeaturesJson { get; set; }
+    public required string AlertText { get; set; }
+    public required string SessionDate { get; set; }
 }

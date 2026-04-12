@@ -37,7 +37,7 @@ public sealed class JournalWriter
                         sig.Signal.Id, sig.Signal.Symbol, sig.Signal.Direction, sig.Signal.FinalScore);
                     break;
                 case SnapshotJournalMsg:
-                    // Snapshot persistence is built in 0.5/0.6; ignored in 0.2.
+                    _log.LogDebug("SnapshotJournalMsg received — snapshot persistence deferred to 0.5/0.6, ignoring.");
                     break;
             }
         }
