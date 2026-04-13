@@ -18,10 +18,7 @@ public sealed class LogOnlyAlertSink
 
     public Task DispatchAsync(AlertMessage msg, CancellationToken ct)
     {
-        var s = msg.Signal;
-        _log.LogInformation(
-            "{Symbol} {Direction} WATCH — {Level} · score {Score:0.0} / 10 · Manual confirmation required.",
-            s.Symbol, s.Direction.ToString().ToUpperInvariant(), s.LevelPrice, s.FinalScore);
+        _log.LogInformation("{AlertText}", msg.Signal.AlertText);
         return Task.CompletedTask;
     }
 }

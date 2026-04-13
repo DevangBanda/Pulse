@@ -26,7 +26,7 @@ public sealed class SignalRepository : ISignalRepository
     public async Task InsertAsync(TradingSignal s, CancellationToken ct)
     {
         var featuresJson = BuildFeaturesJson(s);
-        var alertText = $"{s.Symbol} {s.Direction} WATCH — {s.LevelPrice} · score {s.FinalScore:0.0} / 10 · Manual confirmation required.";
+        var alertText = s.AlertText;
 
         using var conn = _factory.Open();
         using var cmd = conn.CreateCommand();

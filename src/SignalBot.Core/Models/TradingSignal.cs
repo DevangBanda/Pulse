@@ -23,4 +23,5 @@ public sealed record TradingSignal
     public double MarketContextScore { get; init; }
     public double FinalScore { get; init; }
     public DateTime TimestampUtc { get; init; }
+    public string AlertText { get; init; } = "";
 }

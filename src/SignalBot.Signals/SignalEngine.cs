@@ -130,6 +130,7 @@ public sealed class SignalEngine
             MarketContextScore = contextScore,
             FinalScore = finalScore,
             TimestampUtc = _clock.UtcNow,
+            AlertText = $"{a.Symbol} {a.Direction.ToString().ToUpperInvariant()} WATCH — {a.Level.LevelPrice} · score {finalScore:0.0} / 10 · Manual confirmation required.",
         };
     }
 }
