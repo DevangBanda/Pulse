@@ -1,15 +1,7 @@
-[
-  {
-    "Id": "00000000-0000-0000-0000-000000000001",
-    "Source": "manual",
-    "SourceSymbol": "SPX",
-    "TradeSymbol": "ES",
-    "LevelPrice": 5500.00,
-    "LevelType": "GEX",
-    "Bias": "Support",
-    "Strength": 3,
-    "Notes": "Example GEX wall — replace with live levels before session",
-    "ValidFromUtc": "2026-01-01T00:00:00Z",
-    "ValidUntilUtc": null
-  }
-]
+{
+  "date": "2026-06-28",
+  "levels": [
+    { "source_symbol": "SPX", "trade_symbol": "ES", "level": 6425.00,
+      "type": "CALL_WALL", "bias": "RESISTANCE", "strength": 9, "notes": "seed level for fake feed" }
+  ]
+}

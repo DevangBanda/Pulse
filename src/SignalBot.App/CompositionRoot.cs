@@ -1,12 +1,15 @@
 using Microsoft.Extensions.Options;
 using Serilog;
+using SignalBot.Core.Channels;
 using SignalBot.Core.Config;
+using SignalBot.Core.Models;
 using SignalBot.Core.Time;
+using SignalBot.Journal;
 using SignalBot.Journal.Data;
 
 namespace SignalBot.App;
 
-public static class CompositionRoot
+public static partial class CompositionRoot
 {
     public static WebApplication Build(string[] args)
     {
@@ -20,13 +23,28 @@ public static class CompositionRoot
 
         builder.Services.AddControllers();
 
+        builder.Services.AddFakeFeedPipeline(builder.Configuration);
+
         var app = builder.Build();
 
         ValidateConfig(app);
 
         app.UseDefaultFiles();
         app.UseStaticFiles();
+        app.UseWebSockets();
         app.MapControllers();
+
+        app.Map("/ws", async context =>
+        {
+            if (!context.WebSockets.IsWebSocketRequest)
+            {
+                context.Response.StatusCode = 400;
+                return;
+            }
+            var hub = context.RequestServices.GetRequiredService<SignalBot.App.Web.WebSocketHub>();
+            using var socket = await context.WebSockets.AcceptWebSocketAsync();
+            await hub.AddClientAsync(socket, new[] { "ES" }, context.RequestAborted);
+        });
 
         return app;
     }
@@ -52,6 +70,13 @@ public static class CompositionRoot
         });
 
         services.AddSingleton<IMigrationRunner, MigrationRunner>();
+
+        services.AddSingleton(ChannelFactory.CreateInput());
+        services.AddSingleton(ChannelFactory.CreateJournal());
+        services.AddSingleton(ChannelFactory.CreateAlert());
+        services.AddSingleton(ChannelFactory.CreateWs());
+
+        services.AddSingleton<ISignalRepository, SignalRepository>();
     }
 
     private static void ValidateConfig(WebApplication app)
