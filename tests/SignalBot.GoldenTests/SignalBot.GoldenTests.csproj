@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <EnforceBannedSymbols>false</EnforceBannedSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="FluentAssertions" Version="6.12.1" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SignalBot.Core\SignalBot.Core.csproj" />
+    <ProjectReference Include="..\..\src\SignalBot.Journal\SignalBot.Journal.csproj" />
+    <ProjectReference Include="..\..\src\SignalBot.Levels\SignalBot.Levels.csproj" />
+    <ProjectReference Include="..\..\src\SignalBot.MarketData\SignalBot.MarketData.csproj" />
+    <ProjectReference Include="..\..\src\SignalBot.Signals\SignalBot.Signals.csproj" />
+    <ProjectReference Include="..\..\src\SignalBot.App\SignalBot.App.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\fixtures\sessions\*.*" LinkBase="fixtures\sessions">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>
