@@ -1,0 +1,75 @@
+using System.Linq;
+using SignalBot.Core.Enums;
+using SignalBot.Core.Models;
+
+namespace SignalBot.MarketData;
+
+/// <summary>
+/// Aggregated depth book (no MBO / queue position), capped at depthLevels per side.
+/// Owned by the processing thread; not thread-safe by design (hot-path rule, 02 §1).
+/// Bids sorted DESCENDING (best/highest first); asks ASCENDING (best/lowest first).
+/// All distance math is integer-tick via <see cref="Px"/> (03 §1).
+/// </summary>
+public sealed class OrderBook
+{
+    private readonly decimal _tickSize;
+    private readonly int _depthLevels;
+
+    // key = tick index (Px.Ticks); value = aggregated size at that price.
+    private readonly SortedDictionary<int, int> _bids = new(Comparer<int>.Create((a, b) => b.CompareTo(a)));
+    private readonly SortedDictionary<int, int> _asks = new(); // ascending default
+
+    public OrderBook(decimal tickSize, int depthLevels)
+    {
+        if (tickSize <= 0m) throw new ArgumentOutOfRangeException(nameof(tickSize));
+        if (depthLevels <= 0) throw new ArgumentOutOfRangeException(nameof(depthLevels));
+        _tickSize = tickSize;
+        _depthLevels = depthLevels;
+    }
+
+    public bool BidsEmpty => _bids.Count == 0;
+    public bool AsksEmpty => _asks.Count == 0;
+
+    public (Px price, int size) BestBid
+        => _bids.Count == 0 ? (default, 0) : First(_bids);
+
+    public (Px price, int size) BestAsk
+        => _asks.Count == 0 ? (default, 0) : First(_asks);
+
+    public int SpreadTicks
+        => (_bids.Count == 0 || _asks.Count == 0) ? 0 : BestAsk.price.Ticks - BestBid.price.Ticks;
+
+    /// <summary>Clear + rebuild from a full snapshot, then cap each side to depthLevels.</summary>
+    public void ApplySnapshot(SnapshotEvent s)
+    {
+        _bids.Clear();
+        _asks.Clear();
+        foreach (var lvl in s.Bids)
+        {
+            if (lvl.Size <= 0) continue;
+            _bids[Px.FromPrice(lvl.Price, _tickSize).Ticks] = lvl.Size;
+        }
+        foreach (var lvl in s.Asks)
+        {
+            if (lvl.Size <= 0) continue;
+            _asks[Px.FromPrice(lvl.Price, _tickSize).Ticks] = lvl.Size;
+        }
+        TrimToDepth(_bids);
+        TrimToDepth(_asks);
+    }
+
+    private static (Px price, int size) First(SortedDictionary<int, int> book)
+    {
+        foreach (var kv in book) return (new Px(kv.Key), kv.Value); // first in sort order
+        return (default, 0);
+    }
+
+    private void TrimToDepth(SortedDictionary<int, int> book)
+    {
+        if (book.Count <= _depthLevels) return;
+        // Remove worst levels (those after the first depthLevels in sort order).
+        var keep = book.Keys.Take(_depthLevels).ToHashSet();
+        foreach (var key in book.Keys.Where(k => !keep.Contains(k)).ToList())
+            book.Remove(key);
+    }
+}
