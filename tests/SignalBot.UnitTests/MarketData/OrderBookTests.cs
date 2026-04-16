@@ -69,4 +69,57 @@ public sealed class OrderBookTests
         book.BestBid.price.Should().Be(Px.FromPrice(6400.00m, 0.25m));
         book.BestAsk.price.Should().Be(Px.FromPrice(6400.25m, 0.25m));
     }
+
+    [Fact]
+    public void Apply_add_then_update_changes_size_and_keeps_order()
+    {
+        var book = NewEs();
+        book.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Bid, 6400.00m, 10, SignalBot.Core.Enums.DepthAction.Add));
+        book.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Bid, 6400.25m, 5,  SignalBot.Core.Enums.DepthAction.Add));
+        book.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Bid, 6400.00m, 99, SignalBot.Core.Enums.DepthAction.Update));
+
+        book.BestBid.price.Should().Be(Px.FromPrice(6400.25m, 0.25m));
+        book.BestBid.size.Should().Be(5);
+    }
+
+    [Fact]
+    public void Apply_delete_removes_level()
+    {
+        var book = NewEs();
+        book.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Ask, 6400.50m, 10, SignalBot.Core.Enums.DepthAction.Add));
+        book.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Ask, 6400.25m, 4,  SignalBot.Core.Enums.DepthAction.Add));
+        book.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Ask, 6400.25m, 0,  SignalBot.Core.Enums.DepthAction.Delete));
+
+        book.BestAsk.price.Should().Be(Px.FromPrice(6400.50m, 0.25m));
+        book.BestAsk.size.Should().Be(10);
+    }
+
+    [Fact]
+    public void Apply_zero_size_update_removes_level()
+    {
+        var book = NewEs();
+        book.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Bid, 6400.00m, 10, SignalBot.Core.Enums.DepthAction.Add));
+        book.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Bid, 6400.00m, 0,  SignalBot.Core.Enums.DepthAction.Update));
+
+        book.BidsEmpty.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Snapshot_then_incrementals_equals_incremental_only_build()
+    {
+        var a = NewEs();
+        a.ApplySnapshot(Ev.Snap(new[] { (6400.00m, 10) }, new[] { (6400.25m, 10) }));
+        a.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Bid, 6399.75m, 20, SignalBot.Core.Enums.DepthAction.Add));
+        a.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Ask, 6400.25m, 3,  SignalBot.Core.Enums.DepthAction.Update));
+
+        var b = NewEs();
+        b.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Bid, 6400.00m, 10, SignalBot.Core.Enums.DepthAction.Add));
+        b.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Ask, 6400.25m, 10, SignalBot.Core.Enums.DepthAction.Add));
+        b.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Bid, 6399.75m, 20, SignalBot.Core.Enums.DepthAction.Add));
+        b.Apply(Ev.L2(SignalBot.Core.Enums.DepthSide.Ask, 6400.25m, 3,  SignalBot.Core.Enums.DepthAction.Update));
+
+        a.BestBid.Should().Be(b.BestBid);
+        a.BestAsk.Should().Be(b.BestAsk);
+        a.SpreadTicks.Should().Be(b.SpreadTicks);
+    }
 }

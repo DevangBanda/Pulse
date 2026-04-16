@@ -58,6 +58,32 @@ public sealed class OrderBook
         TrimToDepth(_asks);
     }
 
+    /// <summary>
+    /// Apply one incremental depth op. Add/Update set the aggregated size at the price
+    /// (size &lt;= 0 removes the level); Delete removes; a Snapshot action on an
+    /// incremental is treated as Update. Side is re-capped to depthLevels afterwards.
+    /// </summary>
+    public void Apply(Level2Event u)
+    {
+        var book = u.Side == DepthSide.Bid ? _bids : _asks;
+        int tick = Px.FromPrice(u.Price, _tickSize).Ticks;
+
+        switch (u.Action)
+        {
+            case DepthAction.Delete:
+                book.Remove(tick);
+                break;
+            case DepthAction.Add:
+            case DepthAction.Update:
+            case DepthAction.Snapshot:
+                if (u.Size <= 0) book.Remove(tick);
+                else book[tick] = u.Size;
+                break;
+        }
+
+        TrimToDepth(book);
+    }
+
     private static (Px price, int size) First(SortedDictionary<int, int> book)
     {
         foreach (var kv in book) return (new Px(kv.Key), kv.Value); // first in sort order
