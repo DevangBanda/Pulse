@@ -122,4 +122,52 @@ public sealed class OrderBookTests
         a.BestAsk.Should().Be(b.BestAsk);
         a.SpreadTicks.Should().Be(b.SpreadTicks);
     }
+
+    [Fact]
+    public void BidDepthNear_sums_within_window_below_and_at_center()
+    {
+        var book = NewEs();
+        book.ApplySnapshot(Ev.Snap(
+            bids: new[] { (6400.00m, 10), (6399.75m, 20), (6399.50m, 5), (6399.00m, 100) },
+            asks: new[] { (6400.25m, 1) }));
+
+        // center 6400.00 (tick C), window 2 ticks => include 6400.00,6399.75,6399.50 => 35; exclude 6399.00.
+        var center = Px.FromPrice(6400.00m, 0.25m);
+        book.BidDepthNear(center, 2).Should().Be(35);
+    }
+
+    [Fact]
+    public void AskDepthNear_sums_within_window_at_and_above_center()
+    {
+        var book = NewEs();
+        book.ApplySnapshot(Ev.Snap(
+            bids: new[] { (6399.75m, 1) },
+            asks: new[] { (6400.25m, 8), (6400.50m, 12), (6400.75m, 4), (6401.25m, 99) }));
+
+        // center 6400.25, window 2 ticks => 6400.25,6400.50,6400.75 => 24; exclude 6401.25.
+        var center = Px.FromPrice(6400.25m, 0.25m);
+        book.AskDepthNear(center, 2).Should().Be(24);
+    }
+
+    [Fact]
+    public void BookImbalance_is_in_minus_one_to_one_and_signed_toward_heavier_side()
+    {
+        var book = NewEs();
+        book.ApplySnapshot(Ev.Snap(
+            bids: new[] { (6400.00m, 30) },
+            asks: new[] { (6400.25m, 10) }));
+
+        var center = Px.FromPrice(6400.00m, 0.25m);
+        // bids near=30 (center..center-2), asks near=10 (center..center+2) => (30-10)/40 = 0.5
+        book.BookImbalance(center, 2).Should().BeApproximately(0.5m, 0.0001m);
+    }
+
+    [Fact]
+    public void BookImbalance_zero_when_no_depth_in_window()
+    {
+        var book = NewEs();
+        book.ApplySnapshot(Ev.Snap(new[] { (6300.00m, 10) }, new[] { (6500.00m, 10) }));
+        var center = Px.FromPrice(6400.00m, 0.25m);
+        book.BookImbalance(center, 2).Should().Be(0m);
+    }
 }

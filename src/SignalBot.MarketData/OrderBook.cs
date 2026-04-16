@@ -98,4 +98,32 @@ public sealed class OrderBook
         foreach (var key in book.Keys.Where(k => !keep.Contains(k)).ToList())
             book.Remove(key);
     }
+
+    /// <summary>Sum bid size at ticks in [center-ticks, center] (inclusive).</summary>
+    public int BidDepthNear(Px center, int ticks)
+    {
+        int lo = center.Ticks - ticks, hi = center.Ticks;
+        int sum = 0;
+        foreach (var kv in _bids)
+            if (kv.Key >= lo && kv.Key <= hi) sum += kv.Value;
+        return sum;
+    }
+
+    /// <summary>Sum ask size at ticks in [center, center+ticks] (inclusive).</summary>
+    public int AskDepthNear(Px center, int ticks)
+    {
+        int lo = center.Ticks, hi = center.Ticks + ticks;
+        int sum = 0;
+        foreach (var kv in _asks)
+            if (kv.Key >= lo && kv.Key <= hi) sum += kv.Value;
+        return sum;
+    }
+
+    /// <summary>(bidNear - askNear) / (bidNear + askNear), in [-1, +1]; 0 when no depth.</summary>
+    public decimal BookImbalance(Px center, int ticks)
+    {
+        int b = BidDepthNear(center, ticks);
+        int a = AskDepthNear(center, ticks);
+        return (b + a) == 0 ? 0m : (decimal)(b - a) / (b + a);
+    }
 }
