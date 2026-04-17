@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\SignalBot.Absorption\SignalBot.Absorption.csproj" />
     <ProjectReference Include="..\..\src\SignalBot.Core\SignalBot.Core.csproj" />
     <ProjectReference Include="..\..\src\SignalBot.MarketData\SignalBot.MarketData.csproj" />
   </ItemGroup>
