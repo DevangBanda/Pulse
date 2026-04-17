@@ -30,6 +30,10 @@ public sealed class OrderBook
     public bool BidsEmpty => _bids.Count == 0;
     public bool AsksEmpty => _asks.Count == 0;
 
+    /// <summary>Current number of distinct price levels per side (for tests/diagnostics).</summary>
+    public int BidLevelCount => _bids.Count;
+    public int AskLevelCount => _asks.Count;
+
     public (Px price, int size) BestBid
         => _bids.Count == 0 ? (default, 0) : First(_bids);
 
