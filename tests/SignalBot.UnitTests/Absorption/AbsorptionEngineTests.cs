@@ -85,4 +85,46 @@ public sealed class AbsorptionEngineTests
         var inputs = new DetectorInputs("ES", 1, 800, 0, MaxFavorableMoveTicks: 1, LiquidityScore: 9.0);
         d.Fires(support, inputs, 8).Should().BeFalse();
     }
+
+    private static OptionsLevel Support(decimal price = 6380.00m) => new()
+    {
+        Id = Guid.NewGuid(), TradeSymbol = "ES", LevelPrice = price,
+        LevelType = "GAMMA_SUPPORT", Bias = LevelBias.Support, Strength = 7
+    };
+
+    [Fact]
+    public void SellersNotRewarded_fires_when_sell_aggression_high_reward_low_liquidity_strong()
+    {
+        var d = new SellersNotRewardedDetector(Absorb(), Liq());
+        var inputs = new DetectorInputs("ES", DistanceToLevelTicks: 1,
+            AggBuyVolume5s: 30, AggSellVolume5s: 900,
+            MaxFavorableMoveTicks: 2, LiquidityScore: 8.0);
+        d.Fires(Support(), inputs, 8).Should().BeTrue();
+    }
+
+    [Fact]
+    public void SellersNotRewarded_does_not_fire_when_sellers_rewarded_price_dropped()
+    {
+        var d = new SellersNotRewardedDetector(Absorb(), Liq());
+        var inputs = new DetectorInputs("ES", 1, AggBuyVolume5s: 0, AggSellVolume5s: 900,
+            MaxFavorableMoveTicks: 7,   // > MaxRewardTicks -> sellers WERE rewarded (price fell)
+            LiquidityScore: 8.0);
+        d.Fires(Support(), inputs, 8).Should().BeFalse();
+    }
+
+    [Fact]
+    public void SellersNotRewarded_does_not_fire_below_min_sell_volume()
+    {
+        var d = new SellersNotRewardedDetector(Absorb(), Liq());
+        var inputs = new DetectorInputs("ES", 1, 0, AggSellVolume5s: 200, MaxFavorableMoveTicks: 1, LiquidityScore: 9.0);
+        d.Fires(Support(), inputs, 8).Should().BeFalse();
+    }
+
+    [Fact]
+    public void SellersNotRewarded_does_not_fire_on_resistance_level()
+    {
+        var d = new SellersNotRewardedDetector(Absorb(), Liq());
+        var inputs = new DetectorInputs("ES", 1, 0, 900, 1, 9.0);
+        d.Fires(Resistance(), inputs, 8).Should().BeFalse();
+    }
 }
