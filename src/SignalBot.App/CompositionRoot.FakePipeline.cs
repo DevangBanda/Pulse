@@ -4,7 +4,9 @@ using System.Threading.Channels;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SignalBot.Absorption;
 using SignalBot.App.Alerts;
+using SignalBot.Core.Config;
 using SignalBot.App.Hosting;
 using SignalBot.App.Web;
 using SignalBot.Core.Channels;
@@ -46,7 +48,23 @@ public static partial class CompositionRoot
             sp.GetRequiredService<IClock>(),
             sp.GetRequiredService<ILogger<ManualJsonLevelProvider>>()));
 
-        // Stub engine (replaced in 0.5).
+        // AbsorptionEngine (M0.3) — real analytics engine; replaces AbsorptionEngineStub in SignalEngine (M0.5).
+        services.AddSingleton(sp =>
+        {
+            var cfg = sp.GetRequiredService<AppConfig>();
+            // Use the first instrument matching the primary symbol, or a default.
+            var inst = cfg.Instruments.FirstOrDefault(i => i.Symbol == symbols[0])
+                ?? new InstrumentConfig { Symbol = symbols[0], TickSize = tickSize, MaxDistanceTicks = 12 };
+            var book = new OrderBook(inst.TickSize, depthLevels: 20);
+            return new AbsorptionEngine(
+                book,
+                sp.GetRequiredService<IClock>(),
+                cfg.Engine.Absorption,
+                cfg.Engine.Liquidity,
+                inst);
+        });
+
+        // Stub engine (replaced in 0.5 by AbsorptionEngine registered above).
         services.AddSingleton(sp => new AbsorptionEngineStub(
             sp.GetRequiredService<LevelCache>(),
             sp.GetRequiredService<IClock>(),

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\SignalBot.Core\SignalBot.Core.csproj" />
+    <ProjectReference Include="..\SignalBot.MarketData\SignalBot.MarketData.csproj" />
   </ItemGroup>
 </Project>
