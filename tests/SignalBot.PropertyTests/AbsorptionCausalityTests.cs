@@ -72,10 +72,10 @@ public sealed class AbsorptionCausalityTests
     }
 
     [Property]
-    public void Decision_is_unchanged_by_future_events()
+    public Property Decision_is_unchanged_by_future_events()
     {
         var nArb = Gen.Choose(6, 20).ToArbitrary();
-        Prop.ForAll(nArb, n =>
+        return Prop.ForAll(nArb, n =>
         {
             var full = Stream(n);
             var (fullEvents, triggerIdx) = RunCapture(full);
@@ -101,6 +101,6 @@ public sealed class AbsorptionCausalityTests
                 lastOnPrefix.BookImbalance.Should().Be(atFull.BookImbalance);
                 lastOnPrefix.SetupType.Should().Be(atFull.SetupType);
             }
-        }).QuickCheckThrowOnFailure();
+        });
     }
 }
