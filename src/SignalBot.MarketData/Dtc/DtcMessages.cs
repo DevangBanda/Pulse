@@ -34,6 +34,8 @@ public static class DtcParse
         off + 8 <= b.Length ? BinaryPrimitives.ReadDoubleLittleEndian(b.Slice(off, 8)) : 0d;
     private static float ReadF32At(ReadOnlySpan<byte> b, int off) =>
         off + 4 <= b.Length ? BinaryPrimitives.ReadSingleLittleEndian(b.Slice(off, 4)) : 0f;
+    private static long ReadI64At(ReadOnlySpan<byte> b, int off) =>
+        off + 8 <= b.Length ? BinaryPrimitives.ReadInt64LittleEndian(b.Slice(off, 8)) : 0L;
     private static byte ReadU8At(ReadOnlySpan<byte> b, int off) =>
         off < b.Length ? b[off] : (byte)0;
     private static string ReadFixedString(ReadOnlySpan<byte> b, int off, int len)
@@ -66,41 +68,48 @@ public static class DtcParse
         return new EncodingResponseMsg(encoding, version);
     }
 
-    // MARKET_DATA_UPDATE_TRADE: SymbolID(u32) | AtBidOrAsk(u16) | pad(u16) | Price(f64) | Volume(f64) | DateTime(f64 secs)
+    // MARKET_DATA_UPDATE_TRADE (#pragma pack 8):
+    // Size(2)|Type(2)|SymbolID(4)|AtBidOrAsk(2)|pad(6 alignment)|Price(8)|Volume(8)|DateTime(8)
+    // Absolute offsets (DtcLayout): SymbolId=4, AtBidAsk=8, Price=16, Volume=24, DateTime=32, Total=40
+    // Body offsets (absolute - 4):  SymbolId=0, AtBidAsk=4, Price=12, Volume=20, DateTime=28
     public static TradeMsg ParseTrade(ReadOnlySpan<byte> body)
     {
         var sym = ReadU32At(body, 0);
         var side = (AtBidOrAsk)ReadU16At(body, 4);
-        var price = ReadF64At(body, 8);
-        var vol = ReadF64At(body, 16);
-        var secs = ReadF64At(body, 24);
+        var price = ReadF64At(body, 12);
+        var vol = ReadF64At(body, 20);
+        var secs = ReadF64At(body, 28);
         return new TradeMsg(sym, side, price, vol, secs);
     }
 
-    // MARKET_DATA_UPDATE_BID_ASK: SymbolID(u32) | pad(u32) | BidPrice(f64) | BidQty(f32) | AskPrice(f64) | AskQty(f32) | DateTime(f64 secs)
-    // Body offsets from DtcLayout (subtracting 4 for header): SymbolId=4, BidPrice=8, BidQty=16, AskPrice=24, AskQty=32, DateTime=40
+    // MARKET_DATA_UPDATE_BID_ASK (#pragma pack 8):
+    // Size(2)|Type(2)|SymbolID(4)|BidPrice(8)|BidQty(4)|pad(4 alignment)|AskPrice(8)|AskQty(4)|DateTime(4 uint32)
+    // Absolute offsets (DtcLayout): SymbolId=4, BidPrice=8, BidQty=16, AskPrice=24, AskQty=32, DateTime=36, Total=40
+    // Body offsets (absolute - 4):  SymbolId=0, BidPrice=4, BidQty=12, AskPrice=20, AskQty=28, DateTime=32
+    // DateTime is t_DateTime4Byte (uint32 UNIX seconds); stored as double in BidAskMsg for API consistency.
     public static BidAskMsg ParseBidAsk(ReadOnlySpan<byte> body)
     {
         var sym = ReadU32At(body, 0);
-        var bidPrice = ReadF64At(body, 8);
-        var bidQty = ReadF32At(body, 16);
-        var askPrice = ReadF64At(body, 24);
-        var askQty = ReadF32At(body, 32);
-        var secs = ReadF64At(body, 40);
+        var bidPrice = ReadF64At(body, 4);
+        var bidQty = ReadF32At(body, 12);
+        var askPrice = ReadF64At(body, 20);
+        var askQty = ReadF32At(body, 28);
+        var secs = (double)ReadU32At(body, 32);
         return new BidAskMsg(sym, bidPrice, bidQty, askPrice, askQty, secs);
     }
 
-    // MARKET_DEPTH_SNAPSHOT_LEVEL_FLOAT:
-    // SymbolID(u32) | Price(f32) | Quantity(f32) | NumOrders(u32) | Level(u16) | Side(u8) | FinalUpdateInBatch(u8)
-    // Body offsets: SymbolId=0, Price=8, Quantity=12, NumOrders=16, Level=20, Side=22, FinalUpdateInBatch=23
+    // MARKET_DEPTH_SNAPSHOT_LEVEL_FLOAT (#pragma pack 8):
+    // Size(2)|Type(2)|SymbolID(4)|Price(4)|Quantity(4)|NumOrders(4)|Level(2)|Side(1)|FinalUpdateInBatch(1)
+    // Absolute offsets (DtcLayout): SymbolId=4, Price=8, Quantity=12, NumOrders=16, Level=20, Side=22, FinalUpdateInBatch=23, Total=24
+    // Body offsets (absolute - 4):  SymbolId=0, Price=4, Quantity=8, NumOrders=12, Level=16, Side=18, FinalUpdateInBatch=19
     // FinalUpdateInBatch encoding: BeginBatch(3)=first, True(1)=last, False(2)=middle
     public static DepthSnapshotMsg ParseDepthSnapshot(ReadOnlySpan<byte> body)
     {
         var sym = ReadU32At(body, 0);
-        var side = (DtcDepthSide)ReadU8At(body, 22);
-        var price = ReadF32At(body, 8);
-        var qty = ReadF32At(body, 12);
-        var finalUpdateInBatch = (FinalUpdateInBatch)ReadU8At(body, 23);
+        var side = (DtcDepthSide)ReadU8At(body, 18);
+        var price = ReadF32At(body, 4);
+        var qty = ReadF32At(body, 8);
+        var finalUpdateInBatch = (FinalUpdateInBatch)ReadU8At(body, 19);
 
         var isFirst = finalUpdateInBatch == FinalUpdateInBatch.BeginBatch;
         var isLast = finalUpdateInBatch == FinalUpdateInBatch.True;
@@ -108,20 +117,20 @@ public static class DtcParse
         return new DepthSnapshotMsg(sym, side, price, qty, isFirst, isLast);
     }
 
-    // MARKET_DEPTH_UPDATE_LEVEL_FLOAT_WITH_MILLISECONDS:
-    // SymbolID(u32) | DateTime(i64 ms) | Price(f32) | Quantity(f32) | Side(u8) | UpdateType(u8) | NumOrders(u16) | FinalUpdateInBatch(u8) | Level(u16)
-    // Body offsets: SymbolId=0, DateTime=4, Price=16, Quantity=20, Side=24, UpdateType=25, NumOrders=26, FinalUpdateInBatch=28, Level=29
-    // DateTime is in milliseconds since UNIX epoch; convert to seconds for consistency
+    // MARKET_DEPTH_UPDATE_LEVEL_FLOAT_WITH_MILLISECONDS (#pragma pack 1):
+    // Size(2)|Type(2)|SymbolID(4)|DateTime(8)|Price(4)|Quantity(4)|Side(1)|UpdateType(1)|NumOrders(2)|FinalUpdateInBatch(1)|Level(2)
+    // Absolute offsets (DtcLayout): SymbolId=4, DateTime=8, Price=16, Quantity=20, Side=24, UpdateType=25, Total=31
+    // Body offsets (absolute - 4):  SymbolId=0, DateTime=4, Price=12, Quantity=16, Side=20, UpdateType=21
+    // DateTime is int64 milliseconds since UNIX epoch; converted to double seconds for consistency
     public static DepthUpdateMsg ParseDepthUpdate(ReadOnlySpan<byte> body)
     {
         var sym = ReadU32At(body, 0);
-        var dateTimeMs = BinaryPrimitives.ReadInt64LittleEndian(
-            body.Length >= 12 ? body.Slice(4, 8) : new byte[8]);
+        var dateTimeMs = ReadI64At(body, 4);
         var secs = dateTimeMs / 1000.0;
-        var price = ReadF32At(body, 16);
-        var qty = ReadF32At(body, 20);
-        var side = (DtcDepthSide)ReadU8At(body, 24);
-        var updateType = (DepthUpdateType)ReadU8At(body, 25);
+        var price = ReadF32At(body, 12);
+        var qty = ReadF32At(body, 16);
+        var side = (DtcDepthSide)ReadU8At(body, 20);
+        var updateType = (DepthUpdateType)ReadU8At(body, 21);
 
         return new DepthUpdateMsg(sym, updateType, side, price, qty, secs);
     }

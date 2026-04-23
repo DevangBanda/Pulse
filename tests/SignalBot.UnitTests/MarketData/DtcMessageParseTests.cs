@@ -7,18 +7,19 @@ namespace SignalBot.UnitTests.MarketData;
 
 public class DtcMessageParseTests
 {
-    // Builds a MARKET_DATA_UPDATE_TRADE body per the pinned layout:
-    // SymbolID(uint32) | AtBidOrAsk(uint16) | pad(uint16) | Price(double) | Volume(double) | DateTime(double seconds)
+    // Builds a MARKET_DATA_UPDATE_TRADE body per the pinned layout (#pragma pack 8):
+    // SymbolID(uint32) | AtBidOrAsk(uint16) | pad(6 bytes alignment) | Price(double) | Volume(double) | DateTime(double seconds)
+    // Body offsets: SymbolId=0, AtBidAsk=4, Price=12, Volume=20, DateTime=28 (total 36 bytes)
     private static byte[] TradeBody(uint sym, ushort side, double price, double vol, double secs)
     {
-        var b = new byte[4 + 2 + 2 + 8 + 8 + 8];
+        var b = new byte[4 + 2 + 6 + 8 + 8 + 8];  // 36 bytes
         var s = b.AsSpan();
         BitConverter.TryWriteBytes(s.Slice(0, 4), sym);
         BitConverter.TryWriteBytes(s.Slice(4, 2), side);
-        // bytes 6..8 padding (struct alignment)
-        BitConverter.TryWriteBytes(s.Slice(8, 8), price);
-        BitConverter.TryWriteBytes(s.Slice(16, 8), vol);
-        BitConverter.TryWriteBytes(s.Slice(24, 8), secs);
+        // bytes 6..11 = alignment padding (leave as 0)
+        BitConverter.TryWriteBytes(s.Slice(12, 8), price);
+        BitConverter.TryWriteBytes(s.Slice(20, 8), vol);
+        BitConverter.TryWriteBytes(s.Slice(28, 8), secs);
         return b;
     }
 
@@ -37,32 +38,38 @@ public class DtcMessageParseTests
         DtcParse.UnixToUtc(t.UnixSeconds).Should().Be(new DateTime(2026, 6, 28, 13, 30, 0, DateTimeKind.Utc));
     }
 
+    // Builds a MARKET_DEPTH_SNAPSHOT_LEVEL_FLOAT body (#pragma pack 8):
+    // SymbolID(4)|Price(4)|Quantity(4)|NumOrders(4)|Level(2)|Side(1)|FinalUpdateInBatch(1)
+    // Body offsets: SymbolId=0, Price=4, Quantity=8, NumOrders=12, Level=16, Side=18, FinalUpdateInBatch=19 (total 20 bytes)
     private static byte[] DepthSnapBody(uint sym, ushort side, float price, float qty, byte finalUpdateInBatch)
     {
-        var b = new byte[24];
+        var b = new byte[20];
         var s = b.AsSpan();
         BitConverter.TryWriteBytes(s.Slice(0, 4), sym);
-        BitConverter.TryWriteBytes(s.Slice(8, 4), price);
-        BitConverter.TryWriteBytes(s.Slice(12, 4), qty);
-        BitConverter.TryWriteBytes(s.Slice(16, 4), 1u);  // NumOrders = 1
-        BitConverter.TryWriteBytes(s.Slice(20, 2), (ushort)1);  // Level = 1
-        b[22] = (byte)side;
-        b[23] = finalUpdateInBatch;
+        BitConverter.TryWriteBytes(s.Slice(4, 4), price);
+        BitConverter.TryWriteBytes(s.Slice(8, 4), qty);
+        BitConverter.TryWriteBytes(s.Slice(12, 4), 1u);  // NumOrders = 1
+        BitConverter.TryWriteBytes(s.Slice(16, 2), (ushort)1);  // Level = 1
+        b[18] = (byte)side;
+        b[19] = finalUpdateInBatch;
         return b;
     }
 
+    // Builds a MARKET_DEPTH_UPDATE_LEVEL_FLOAT_WITH_MILLISECONDS body (#pragma pack 1):
+    // SymbolID(4)|DateTime(8)|Price(4)|Quantity(4)|Side(1)|UpdateType(1)|NumOrders(2)|FinalUpdateInBatch(1)|Level(2)
+    // Body offsets: SymbolId=0, DateTime=4, Price=12, Quantity=16, Side=20, UpdateType=21 (total 27 bytes)
     private static byte[] DepthUpdBody(uint sym, double secs, float price, float qty, ushort side, byte updateType)
     {
-        var b = new byte[31];
+        var b = new byte[27];
         var s = b.AsSpan();
         BitConverter.TryWriteBytes(s.Slice(0, 4), sym);
-        // DateTime in milliseconds
+        // DateTime in milliseconds (int64)
         var ms = (long)(secs * 1000.0);
         BitConverter.TryWriteBytes(s.Slice(4, 8), ms);
-        BitConverter.TryWriteBytes(s.Slice(16, 4), price);
-        BitConverter.TryWriteBytes(s.Slice(20, 4), qty);
-        b[24] = (byte)side;
-        b[25] = updateType;
+        BitConverter.TryWriteBytes(s.Slice(12, 4), price);
+        BitConverter.TryWriteBytes(s.Slice(16, 4), qty);
+        b[20] = (byte)side;
+        b[21] = updateType;
         return b;
     }
 
@@ -95,14 +102,17 @@ public class DtcMessageParseTests
     [Fact]
     public void ParseBidAsk_ReadsBboPricesAndSizes()
     {
-        var b = new byte[48];
+        // MARKET_DATA_UPDATE_BID_ASK body (#pragma pack 8), 36 bytes:
+        // SymbolId(4)|BidPrice(8)|BidQty(4)|pad(4)|AskPrice(8)|AskQty(4)|DateTime(4 uint32)
+        // Body offsets: SymbolId=0, BidPrice=4, BidQty=12, AskPrice=20, AskQty=28, DateTime=32
+        var b = new byte[36];
         var s = b.AsSpan();
-        BitConverter.TryWriteBytes(s.Slice(0, 4), 1u);
-        BitConverter.TryWriteBytes(s.Slice(8, 8), 6424.75);
-        BitConverter.TryWriteBytes(s.Slice(16, 4), 50f);
-        BitConverter.TryWriteBytes(s.Slice(24, 8), 6425.00);
-        BitConverter.TryWriteBytes(s.Slice(32, 4), 40f);
-        BitConverter.TryWriteBytes(s.Slice(40, 8), 1782653400d);
+        BitConverter.TryWriteBytes(s.Slice(0, 4), 1u);          // SymbolId
+        BitConverter.TryWriteBytes(s.Slice(4, 8), 6424.75);     // BidPrice
+        BitConverter.TryWriteBytes(s.Slice(12, 4), 50f);        // BidQty
+        BitConverter.TryWriteBytes(s.Slice(20, 8), 6425.00);    // AskPrice
+        BitConverter.TryWriteBytes(s.Slice(28, 4), 40f);        // AskQty
+        BitConverter.TryWriteBytes(s.Slice(32, 4), 1782653400u); // DateTime (uint32 unix seconds)
 
         var m = DtcParse.ParseBidAsk(b);
         m.BidPrice.Should().Be(6424.75);
