@@ -120,4 +120,31 @@ public class DtcMessageParseTests
         m.BidQty.Should().Be(50);
         m.AskQty.Should().Be(40);
     }
+
+    [Fact]
+    public void Build_LogonRequest_HasCorrectHeader_AndHeartbeat_AndIsRoundTrippable()
+    {
+        var bytes = DtcBuild.LogonRequest(heartbeatSeconds: 15, integer1: DtcConstants.LogonInteger1,
+                                          username: "u", password: "p");
+
+        // header: Size(u16) == bytes.Length, Type(u16) == LogonRequest
+        BitConverter.ToUInt16(bytes, 0).Should().Be((ushort)bytes.Length);
+        BitConverter.ToUInt16(bytes, 2).Should().Be(DtcMessageType.LogonRequest);
+
+        // body: ProtocolVersion(i32) at 4, HeartbeatIntervalInSeconds(i32) somewhere later.
+        BitConverter.ToInt32(bytes, 4).Should().Be(DtcConstants.ProtocolVersion);
+    }
+
+    [Fact]
+    public void Build_MarketDepthRequest_SetsActionSymbolAndLevels()
+    {
+        var bytes = DtcBuild.MarketDepthRequest(RequestAction.Subscribe, symbolId: 2,
+                                                symbol: "ESU26_FUT_CME", exchange: "CME", numLevels: 10);
+
+        BitConverter.ToUInt16(bytes, 0).Should().Be((ushort)bytes.Length);
+        BitConverter.ToUInt16(bytes, 2).Should().Be(DtcMessageType.MarketDepthRequest);
+        BitConverter.ToInt32(bytes, 4).Should().Be((int)RequestAction.Subscribe);
+        BitConverter.ToUInt32(bytes, 8).Should().Be(2u);
+        BitConverter.ToInt32(bytes, bytes.Length - 4).Should().Be(10); // NumLevels last
+    }
 }

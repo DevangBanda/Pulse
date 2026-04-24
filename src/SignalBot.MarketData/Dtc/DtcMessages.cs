@@ -135,3 +135,94 @@ public static class DtcParse
         return new DepthUpdateMsg(sym, updateType, side, price, qty, secs);
     }
 }
+
+/// <summary>
+/// Encoders for the client->server messages this adapter sends. MARKET DATA ONLY:
+/// encoding/logon/heartbeat/logoff + market-data/-depth subscribe. There are NO
+/// order, cancel, position, or account messages here (ADR-0006).
+/// </summary>
+public static class DtcBuild
+{
+    private static byte[] Header(int totalSize, ushort type)
+    {
+        var buf = new byte[totalSize];
+        BinaryPrimitives.WriteUInt16LittleEndian(buf.AsSpan(0, 2), (ushort)totalSize);
+        BinaryPrimitives.WriteUInt16LittleEndian(buf.AsSpan(2, 2), type);
+        return buf;
+    }
+
+    private static void WriteFixedString(Span<byte> dst, string value)
+    {
+        dst.Clear();
+        var n = Math.Min(value.Length, dst.Length - 1); // leave room for NUL
+        Encoding.ASCII.GetBytes(value.AsSpan(0, n), dst.Slice(0, n));
+    }
+
+    // ENCODING_REQUEST: ProtocolVersion(i32) | Encoding(i32) | ProtocolType(char[4])
+    public static byte[] EncodingRequest(MessageEncoding encoding)
+    {
+        var buf = Header(4 + 4 + 4 + 4, DtcMessageType.EncodingRequest);
+        var s = buf.AsSpan();
+        BinaryPrimitives.WriteInt32LittleEndian(s.Slice(4, 4), DtcConstants.ProtocolVersion);
+        BinaryPrimitives.WriteInt32LittleEndian(s.Slice(8, 4), (int)encoding);
+        WriteFixedString(s.Slice(12, 4), "DTC");
+        return buf;
+    }
+
+    // LOGON_REQUEST: ProtocolVersion(i32) | Username(char[32]) | Password(char[32]) |
+    //   GeneralTextData(char[64]) | Integer_1(i32) | Integer_2(i32) |
+    //   HeartbeatIntervalInSeconds(i32) | ... (trailing fields left zero)
+    public static byte[] LogonRequest(int heartbeatSeconds, int integer1, string username, string password)
+    {
+        const int size = 4 + 4 + 32 + 32 + 64 + 4 + 4 + 4; // 148, trailing optional fields omitted (server uses defaults)
+        var buf = Header(size, DtcMessageType.LogonRequest);
+        var s = buf.AsSpan();
+        BinaryPrimitives.WriteInt32LittleEndian(s.Slice(4, 4), DtcConstants.ProtocolVersion);
+        WriteFixedString(s.Slice(8, 32), username);
+        WriteFixedString(s.Slice(40, 32), password);
+        WriteFixedString(s.Slice(72, 64), string.Empty);            // GeneralTextData
+        BinaryPrimitives.WriteInt32LittleEndian(s.Slice(136, 4), integer1);
+        BinaryPrimitives.WriteInt32LittleEndian(s.Slice(140, 4), 0); // Integer_2
+        BinaryPrimitives.WriteInt32LittleEndian(s.Slice(144, 4), heartbeatSeconds);
+        return buf;
+    }
+
+    public static byte[] Heartbeat()
+    {
+        // NumDroppedMessages(u32) | CurrentDateTime(i64) — both left zero is valid.
+        return Header(4 + 4 + 8, DtcMessageType.Heartbeat);
+    }
+
+    public static byte[] Logoff(string reason)
+    {
+        // Reason(char[96]) | DoNotReconnect(u8)
+        var buf = Header(4 + 96 + 1, DtcMessageType.Logoff);
+        WriteFixedString(buf.AsSpan(4, 96), reason);
+        return buf;
+    }
+
+    // MARKET_DATA_REQUEST: RequestAction(i32) | SymbolID(u32) | Symbol(char[64]) | Exchange(char[16])
+    public static byte[] MarketDataRequest(RequestAction action, uint symbolId, string symbol, string exchange)
+    {
+        var buf = Header(4 + 4 + 4 + 64 + 16, DtcMessageType.MarketDataRequest);
+        var s = buf.AsSpan();
+        BinaryPrimitives.WriteInt32LittleEndian(s.Slice(4, 4), (int)action);
+        BinaryPrimitives.WriteUInt32LittleEndian(s.Slice(8, 4), symbolId);
+        WriteFixedString(s.Slice(12, 64), symbol);
+        WriteFixedString(s.Slice(76, 16), exchange);
+        return buf;
+    }
+
+    // MARKET_DEPTH_REQUEST: RequestAction(i32) | SymbolID(u32) | Symbol(char[64]) | Exchange(char[16]) | NumLevels(i32)
+    public static byte[] MarketDepthRequest(RequestAction action, uint symbolId, string symbol, string exchange, int numLevels)
+    {
+        var buf = Header(4 + 4 + 4 + 64 + 16 + 4, DtcMessageType.MarketDepthRequest);
+        var s = buf.AsSpan();
+        BinaryPrimitives.WriteInt32LittleEndian(s.Slice(4, 4), (int)action);
+        BinaryPrimitives.WriteUInt32LittleEndian(s.Slice(8, 4), symbolId);
+        WriteFixedString(s.Slice(12, 64), symbol);
+        WriteFixedString(s.Slice(76, 16), exchange);
+        BinaryPrimitives.WriteInt32LittleEndian(s.Slice(92, 4), numLevels);
+        return buf;
+    }
+}
