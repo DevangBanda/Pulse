@@ -111,4 +111,22 @@ internal static class TestAdapterFactory
             new FakeDelayScheduler(),           // from ReconnectBackoffTests.cs
             new FakeTimeProvider(new DateTimeOffset(2026, 6, 28, 13, 30, 0, TimeSpan.Zero)));
     }
+
+    public static DtcMarketDataAdapter CreateWith(IDtcConnection conn, IDelayScheduler delay)
+    {
+        var instruments = new List<InstrumentConfig>
+        {
+            new() { Symbol = "ES", DtcSymbol = "ESU26_FUT_CME", Exchange = "CME", TickSize = 0.25m, DtcSymbolId = 1 },
+            new() { Symbol = "NQ", DtcSymbol = "NQU26_FUT_CME", Exchange = "CME", TickSize = 0.25m, DtcSymbolId = 2 },
+        };
+        var config = new MarketDataConfig
+        {
+            Host = "127.0.0.1", Port = 11099, DepthLevels = 10,
+            StalenessMs = 2000, MaxSpreadTicks = 8, HeartbeatSeconds = 15,
+            BackoffBaseMs = 1000, BackoffMaxMs = 30000, BackoffJitterFraction = 0.0, BackoffSeed = 7,
+        };
+        return new DtcMarketDataAdapter(config, instruments, conn, delay,
+            new Microsoft.Extensions.Time.Testing.FakeTimeProvider(
+                new DateTimeOffset(2026, 6, 28, 13, 30, 0, TimeSpan.Zero)));
+    }
 }
