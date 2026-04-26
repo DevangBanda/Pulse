@@ -28,7 +28,6 @@ public interface IDtcConnection : IAsyncDisposable
 public sealed class DtcMarketDataAdapter : IMarketDataAdapter
 {
     private readonly MarketDataConfig _config;
-    private readonly IReadOnlyList<InstrumentConfig> _instruments;
     private readonly IDtcConnection _connection;
     private readonly IDelayScheduler _delay;
     private readonly TimeProvider _time;
@@ -55,7 +54,6 @@ public sealed class DtcMarketDataAdapter : IMarketDataAdapter
         TimeProvider timeProvider)
     {
         _config = config;
-        _instruments = instruments;
         _connection = connection;
         _delay = delayScheduler;
         _time = timeProvider;
@@ -121,7 +119,7 @@ public sealed class DtcMarketDataAdapter : IMarketDataAdapter
                                   (decimal)m.AskPrice, (decimal)m.AskQty);
                 var ft = DtcParse.UnixToUtc(m.UnixSeconds);
                 var now = _time.GetUtcNow().UtcDateTime;
-                MaybeEmitHealth(inst.Symbol, ft, now);
+                await MaybeEmitHealthAsync(inst.Symbol, ft, now, ct);
                 await Emit(new QuoteEvent(inst.Symbol, ft, now, NextSeq(),
                     (decimal)m.BidPrice, (int)m.BidQty, (decimal)m.AskPrice, (int)m.AskQty), ct);
                 break;
@@ -164,11 +162,11 @@ public sealed class DtcMarketDataAdapter : IMarketDataAdapter
         }
     }
 
-    private void MaybeEmitHealth(string symbol, DateTime ft, DateTime now)
+    private async Task MaybeEmitHealthAsync(string symbol, DateTime ft, DateTime now, CancellationToken ct)
     {
         var changed = _health.OnData(symbol, _bbo.Get(symbol));
         if (changed is { } state)
-            _channel.Writer.TryWrite(new FeedStatusEvent(symbol, ft, now, NextSeq(), state, $"book:{state}"));
+            await _channel.Writer.WriteAsync(new FeedStatusEvent(symbol, ft, now, NextSeq(), state, $"book:{state}"), ct);
     }
 
     private long NextSeq() => Interlocked.Increment(ref _sequence);
