@@ -97,12 +97,22 @@ public static partial class CompositionRoot
             (EventDrivenClock)sp.GetRequiredService<IClock>(),
             sp.GetRequiredService<SignalEngine>()));
 
-        // Adapter selection.
-        var source = config["MarketData:Source"] ?? "fake";
-        services.AddSingleton<IMarketDataAdapter>(_ => source == "fake"
-            ? FakeMarketDataAdapter.ScriptedBuyersNotRewarded(symbols[0], 6425.00m)
-            : throw new InvalidOperationException(
-                $"MarketData:Source '{source}' is not available until milestone 0.4."));
+        // MarketData adapter selection (Foundation §Config: MarketData:Source = "fake"|"dtc").
+        services.AddSingleton<IMarketDataAdapter>(sp =>
+        {
+            var cfg = sp.GetRequiredService<AppConfig>();
+            IMarketDataAdapter marketDataAdapter = cfg.MarketData.Source switch
+            {
+                "dtc" => new DtcMarketDataAdapter(
+                    cfg.MarketData,
+                    cfg.Instruments,
+                    new TcpDtcConnection(),
+                    new SignalBot.MarketData.Dtc.BackoffDelayScheduler(),
+                    TimeProvider.System),
+                _ => FakeMarketDataAdapter.ScriptedBuyersNotRewarded(symbols[0], 6425.00m),
+            };
+            return marketDataAdapter;
+        });
 
         // Journal writer + the three consumer services + adapter host.
         services.AddSingleton(sp => new SignalBot.Journal.JournalWriter(
