@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
@@ -69,6 +70,35 @@ public class DtcAdapterReadLoopTests
         trd.Aggressor.Should().Be(AggressorSide.Buy);
         trd.BestBid.Should().Be(6424.75m);
         trd.BestAsk.Should().Be(6425.00m);
+    }
+
+    [Fact]
+    public async Task DepthReject_MarksSymbolDegraded_AndEmitsFeedStatus()
+    {
+        // A MARKET_DEPTH_REJECT frame for ES (SymbolID 1).
+        var body = new byte[72];
+        BitConverter.TryWriteBytes(body.AsSpan(0, 4), 1u); // SymbolID at offset 0 (verify vs Appendix A)
+        var size = (ushort)(4 + body.Length);
+        var frame = new byte[size];
+        BitConverter.GetBytes(size).CopyTo(frame, 0);
+        BitConverter.GetBytes(DtcMessageType.MarketDepthReject).CopyTo(frame, 2);
+        body.CopyTo(frame, 4);
+
+        // Use an expandable MemoryStream so HandleDepthResetAsync can write the
+        // re-subscription request back to the same stream without throwing.
+        var ms = new MemoryStream();
+        ms.Write(frame, 0, frame.Length);
+        ms.Position = 0;
+        var adapter = TestAdapterFactory.Create(ms);
+        adapter.GetType(); // ensure constructed
+
+        // Drive the read loop; the reject should be dispatched and a FeedStatusEvent emitted.
+        await adapter.RunReadLoopAsync(ms, CancellationToken.None);
+
+        var got = new List<MarketDataEvent>();
+        while (adapter.Events.TryRead(out var e)) got.Add(e);
+
+        got.OfType<FeedStatusEvent>().Should().ContainSingle(fs => fs.State == FeedHealthState.Degraded);
     }
 
     private static async Task<List<MarketDataEvent>> DrainAsync(

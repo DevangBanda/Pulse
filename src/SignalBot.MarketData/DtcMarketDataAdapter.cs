@@ -226,12 +226,12 @@ public sealed class DtcMarketDataAdapter : IMarketDataAdapter
         {
             var frame = await reader.ReadFrameAsync(ct).ConfigureAwait(false);
             if (frame is null) break; // clean EOS
-            await DispatchFrameAsync(frame.Value, ct).ConfigureAwait(false);
+            await DispatchFrameAsync(frame.Value, stream, ct).ConfigureAwait(false);
         }
         // Channel completion is handled by StopAsync / supervisor exit, not here.
     }
 
-    private async Task DispatchFrameAsync(DtcFrame frame, CancellationToken ct)
+    private async Task DispatchFrameAsync(DtcFrame frame, Stream stream, CancellationToken ct)
     {
         switch (frame.Type)
         {
@@ -286,8 +286,36 @@ public sealed class DtcMarketDataAdapter : IMarketDataAdapter
                 break;
             }
 
-            // MarketDataReject / MarketDepthReject: logged by Task 11 lifecycle; ignored here.
+            case DtcMessageType.MarketDepthReject:
+            {
+                var symbolId = frame.Body.Length >= 4
+                    ? System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(frame.Body.Span.Slice(0, 4))
+                    : 0u;
+                await HandleDepthResetAsync(symbolId, stream, ct).ConfigureAwait(false);
+                break;
+            }
         }
+    }
+
+    /// <summary>
+    /// Sequence-gap / depth-reset recovery (01 §3.2.3-4 + §7): mark the symbol's
+    /// book Degraded (suppress signals downstream), reset its assembler, and
+    /// re-request a fresh depth snapshot. Does NOT re-emit any signal for the gap.
+    /// </summary>
+    public async Task HandleDepthResetAsync(uint symbolId, Stream stream, CancellationToken ct)
+    {
+        if (!_bySymbolId.TryGetValue(symbolId, out var inst)) return;
+
+        var changed = _health.OnSequenceGap(inst.Symbol);
+        if (changed is { } st)
+            _channel.Writer.TryWrite(new FeedStatusEvent(inst.Symbol,
+                _time.GetUtcNow().UtcDateTime, _time.GetUtcNow().UtcDateTime, NextSeq(), st, "depth-reset"));
+
+        _depthBySymbolId[symbolId] = new DtcDepthAssembler(inst.Symbol, _config.DepthLevels);
+
+        await stream.WriteAsync(DtcBuild.MarketDepthRequest(
+            RequestAction.Subscribe, symbolId, inst.SierraSymbol, inst.Exchange, _config.DepthLevels), ct)
+            .ConfigureAwait(false);
     }
 
     private async Task MaybeEmitHealthAsync(string symbol, DateTime ft, DateTime now, CancellationToken ct)
