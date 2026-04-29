@@ -9,6 +9,7 @@ public sealed record SignalThresholds
     public int CooldownSeconds { get; init; } = 120;
     public int MaxSignalsPerSymbolPerDay { get; init; } = 10;
     public LiquidityWeights Liquidity { get; init; } = new();
+    public Dictionary<string, double> TargetRatio { get; init; } = new();
 }
 
 public sealed record LiquidityWeights
