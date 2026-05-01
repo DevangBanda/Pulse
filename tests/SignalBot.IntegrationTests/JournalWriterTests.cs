@@ -31,7 +31,7 @@ public class JournalWriterTests
         Id = Guid.NewGuid(), Symbol = "ES", Direction = SignalDirection.Short,
         SetupType = SetupType.BuyersNotRewarded, LevelPrice = 6425.00m, LevelType = "CALL_WALL",
         LevelStrength = 9, LevelId = Guid.NewGuid(), EntryReference = 6425.00m, Invalidation = 6427.00m,
-        Features = new StubFeatureSet(new Dictionary<FeatureKey, double>()),
+        Features = new ImmutableFeatureSet(new Dictionary<FeatureKey, double>()),
         AbsorptionScore = 8.0, LiquidityScore = 5.0, MarketContextScore = 5.0, FinalScore = 8.2,
         TimestampUtc = new DateTime(2026, 6, 28, 15, 0, 1, DateTimeKind.Utc),
     };

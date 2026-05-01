@@ -15,7 +15,7 @@ public class SignalDtoTests
 {
     private static TradingSignal Sample()
     {
-        var features = new StubFeatureSet(new Dictionary<FeatureKey, double>
+        var features = new ImmutableFeatureSet(new Dictionary<FeatureKey, double>
         {
             [FeatureKey.AggBuyVolume5s] = 1150,
             [FeatureKey.DistanceToLevelTicks] = 0,

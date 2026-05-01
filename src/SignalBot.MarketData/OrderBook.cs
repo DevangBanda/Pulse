@@ -19,6 +19,9 @@ public sealed class OrderBook
     private readonly SortedDictionary<int, int> _bids = new(Comparer<int>.Create((a, b) => b.CompareTo(a)));
     private readonly SortedDictionary<int, int> _asks = new(); // ascending default
 
+    /// <summary>Convenience ctor with ES/NQ defaults (tick=0.25, depth=20).</summary>
+    public OrderBook() : this(0.25m, 20) { }
+
     public OrderBook(decimal tickSize, int depthLevels)
     {
         if (tickSize <= 0m) throw new ArgumentOutOfRangeException(nameof(tickSize));

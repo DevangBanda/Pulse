@@ -27,7 +27,7 @@ public sealed class ConfigValidationTests
         {
             Thresholds = new SignalThresholds
             {
-                Weights = new ScoringWeights(0.35, 0.40, 0.15, 0.10),
+                Weights = new ScoringWeights { Strength = 0.35, Absorption = 0.40, Liquidity = 0.15, Context = 0.10 },
                 MinFinalScore = 7.5
             }
         },
@@ -65,7 +65,7 @@ public sealed class ConfigValidationTests
             {
                 Thresholds = Valid().Engine.Thresholds with
                 {
-                    Weights = new ScoringWeights(0.50, 0.50, 0.50, 0.50)
+                    Weights = new ScoringWeights { Strength = 0.50, Absorption = 0.50, Liquidity = 0.50, Context = 0.50 }
                 }
             }
         };

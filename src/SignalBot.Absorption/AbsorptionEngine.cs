@@ -16,7 +16,7 @@ namespace SignalBot.Absorption;
 /// Causality: every measurement reads only state derived from events up to and
 /// including the current event; nothing reads future data.
 /// </summary>
-public sealed class AbsorptionEngine
+public class AbsorptionEngine
 {
     private readonly OrderBook _book;
     private readonly IClock _clock;
@@ -38,6 +38,24 @@ public sealed class AbsorptionEngine
     private int _baselineRestingSize;
     private long _lastWindowAggIntoSide;      // for reload/pull bookkeeping (approximation)
     private long _cumulativeRefilled;         // running sum of absorbed (refilled) volume since baseline
+
+    /// <summary>
+    /// Parameterless constructor for test subclasses that override <see cref="Evaluate"/>.
+    /// The base state is left at safe defaults; OnEvent is not expected to be called on stubs.
+    /// </summary>
+    protected AbsorptionEngine()
+    {
+        _book = new OrderBook(0.25m, 20);
+        _clock = null!;
+        _absorption = null!;
+        _liquidity = null!;
+        _instrument = null!;
+        _w5 = new RollingTradeWindow(TimeSpan.FromSeconds(5));
+        _w30 = new RollingTradeWindow(TimeSpan.FromSeconds(30));
+        _approx = null!;
+        _buyers = null!;
+        _sellers = null!;
+    }
 
     public AbsorptionEngine(OrderBook book, IClock clock, AbsorptionConfig absorption,
         LiquidityConfig liquidity, InstrumentConfig instrument)
@@ -197,4 +215,20 @@ public sealed class AbsorptionEngine
 
     private int LargeThreshold(string symbol)
         => _absorption.LargeTradeThreshold.TryGetValue(symbol, out var v) ? v : int.MaxValue;
+
+    /// <summary>
+    /// Single-event absorption check scoped to one level. The SignalEngine calls
+    /// this per (level, event) pair instead of SetActiveLevel/OnEvent so each level
+    /// is evaluated independently without shared rolling-window state. Test
+    /// subclasses override this to inject scripted results; the real implementation
+    /// activates the level, processes the event, and returns the first emission if
+    /// any. Virtual so test doubles can use <c>override</c>.
+    /// </summary>
+    public virtual AbsorptionEvent? Evaluate(OptionsLevel level, MarketDataEvent ev, DateTime now)
+    {
+        SetActiveLevel(level);
+        var results = OnEvent(ev);
+        SetActiveLevel(null);
+        return results.Count > 0 ? results[0] : null;
+    }
 }

@@ -1,10 +1,16 @@
 namespace SignalBot.Core.Config;
 
-public sealed record ScoringWeights(double Strength, double Absorption, double Liquidity, double Context);
+public sealed record ScoringWeights
+{
+    public double Strength { get; init; } = 0.35;
+    public double Absorption { get; init; } = 0.40;
+    public double Liquidity { get; init; } = 0.15;
+    public double Context { get; init; } = 0.10;
+}
 
 public sealed record SignalThresholds
 {
-    public ScoringWeights Weights { get; init; } = new(0.35, 0.40, 0.15, 0.10);
+    public ScoringWeights Weights { get; init; } = new();
     public double MinFinalScore { get; init; } = 7.5;
     public int CooldownSeconds { get; init; } = 120;
     public int MaxSignalsPerSymbolPerDay { get; init; } = 10;

@@ -44,7 +44,7 @@ public class LevelCacheTests
 
         cache.Replace(new List<OptionsLevel> { es, nq, expired });
 
-        cache.ActiveLevels("ES").Should().ContainSingle().Which.Should().Be(es);
+        cache.ActiveLevelsFor("ES").Should().ContainSingle().Which.Should().Be(es);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class LevelCacheTests
 
         cache.Replace(new List<OptionsLevel> { notYet });
 
-        cache.ActiveLevels("ES").Should().BeEmpty();
+        cache.ActiveLevelsFor("ES").Should().BeEmpty();
     }
 
     [Fact]

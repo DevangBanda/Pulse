@@ -28,7 +28,7 @@ public class SignalScorerTests
 
     private static SignalThresholds Thresholds(double targetRatio = 50.0) => new()
     {
-        Weights = new ScoringWeights(0.35, 0.40, 0.15, 0.10),
+        Weights = new ScoringWeights { Strength = 0.35, Absorption = 0.40, Liquidity = 0.15, Context = 0.10 },
         MinFinalScore = 7.5,
         TargetRatio = new Dictionary<string, double> { ["ES"] = targetRatio }
     };

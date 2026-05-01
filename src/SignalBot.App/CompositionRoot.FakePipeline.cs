@@ -6,10 +6,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SignalBot.Absorption;
 using SignalBot.App.Alerts;
-using SignalBot.Core.Config;
 using SignalBot.App.Hosting;
 using SignalBot.App.Web;
 using SignalBot.Core.Channels;
+using SignalBot.Core.Config;
 using SignalBot.Core.Models;
 using SignalBot.Core.Time;
 using SignalBot.Journal;
@@ -22,21 +22,17 @@ namespace SignalBot.App;
 public static partial class CompositionRoot
 {
     /// <summary>
-    /// Registers the milestone 0.2 fake-feed end-to-end pipeline. The four channels,
-    /// ISignalRepository, and EventDrivenClock are registered by RegisterInfrastructure;
-    /// this method wires levels → fake adapter → processing loop → engine → consumers
-    /// and the WebSocketHub. Adapter selection honors MarketData:Source ("fake"|"dtc").
+    /// Registers the M0.5 pipeline. The four channels, ISignalRepository, and
+    /// EventDrivenClock are registered by RegisterInfrastructure; this method wires
+    /// levels → adapter → processing loop → engine (real M0.5) → consumers
+    /// and the WebSocketHub. Adapter selection honors MarketData:Source
+    /// ("fake"|"dtc").
     /// </summary>
     public static IServiceCollection AddFakeFeedPipeline(
         this IServiceCollection services, IConfiguration config)
     {
         var levelFile = config["Levels:FilePath"] ?? "config/manual-levels.json";
         var symbols = config.GetSection("MarketData:Symbols").Get<string[]>() ?? new[] { "ES" };
-        var tickSize = config.GetValue<decimal?>("SignalEngine:TickSize") ?? 0.25m;
-        var proximityTicks = config.GetValue<int?>("SignalEngine:ProximityTicks") ?? 12;
-        var largeTradeSize = config.GetValue<int?>("SignalEngine:LargeTradeSize") ?? 400;
-        var minFinalScore = config.GetValue<double?>("SignalEngine:MinFinalScore") ?? 7.5;
-        var invalidationBufferTicks = config.GetValue<int?>("SignalEngine:InvalidationBufferTicks") ?? 8;
 
         // Levels module (file-based).
         services.AddSingleton<LevelValidator>();
@@ -48,51 +44,88 @@ public static partial class CompositionRoot
             sp.GetRequiredService<IClock>(),
             sp.GetRequiredService<ILogger<ManualJsonLevelProvider>>()));
 
-        // AbsorptionEngine (M0.3) — real analytics engine; replaces AbsorptionEngineStub in SignalEngine (M0.5).
-        services.AddSingleton(sp =>
+        // AbsorptionEngine (M0.3) — real analytics engine.
+        services.AddSingleton<OrderBook>(sp =>
         {
             var cfg = sp.GetRequiredService<AppConfig>();
-            // Use the first instrument matching the primary symbol, or a default.
-            var inst = cfg.Instruments.FirstOrDefault(i => i.Symbol == symbols[0])
-                ?? new InstrumentConfig { Symbol = symbols[0], TickSize = tickSize, MaxDistanceTicks = 12 };
-            var book = new OrderBook(inst.TickSize, depthLevels: 20);
+            var inst = cfg.Instruments.Count > 0
+                ? cfg.Instruments[0]
+                : new InstrumentConfig { Symbol = symbols[0], TickSize = 0.25m, MaxDistanceTicks = 12 };
+            return new OrderBook(inst.TickSize, depthLevels: 20);
+        });
+
+        services.AddSingleton<AbsorptionEngine>(sp =>
+        {
+            var cfg = sp.GetRequiredService<AppConfig>();
+            var inst = cfg.Instruments.Count > 0
+                ? cfg.Instruments[0]
+                : new InstrumentConfig { Symbol = symbols[0], TickSize = 0.25m, MaxDistanceTicks = 12 };
             return new AbsorptionEngine(
-                book,
+                sp.GetRequiredService<OrderBook>(),
                 sp.GetRequiredService<IClock>(),
                 cfg.Engine.Absorption,
                 cfg.Engine.Liquidity,
                 inst);
         });
 
-        // Stub engine (replaced in 0.5 by AbsorptionEngine registered above).
-        services.AddSingleton(sp => new AbsorptionEngineStub(
-            sp.GetRequiredService<LevelCache>(),
-            sp.GetRequiredService<IClock>(),
-            tickSize, proximityTicks, largeTradeSize));
-        services.AddSingleton<SignalScorerStub>();
+        // Null snapshot repository (M0.5; real SQLite impl in M0.6+).
+        services.AddSingleton<ISnapshotRepository, NullSnapshotRepository>();
 
         // WebSocket hub + alert sink.
         services.AddSingleton<WebSocketHub>();
         services.AddSingleton<LogOnlyAlertSink>();
 
-        // SignalEngine with the SignalWsMessage factory (DTO carried in the frame).
-        services.AddSingleton(sp =>
+        // Build the SignalEngineConfig for the M0.5 engine from AppConfig.
+        services.AddSingleton<SignalEngineConfig>(sp =>
         {
-            long wsSeq = 0;
+            var cfg = sp.GetRequiredService<AppConfig>();
+            var instrDict = new Dictionary<string, InstrumentConfig>();
+            foreach (var inst in cfg.Instruments)
+                instrDict[inst.Symbol] = inst;
+
+            return new SignalEngineConfig
+            {
+                Absorption   = cfg.Engine.Absorption,
+                Liquidity    = cfg.Engine.Liquidity,
+                Filter       = cfg.Engine.Filter,
+                Thresholds   = cfg.Engine.Thresholds,
+                LevelsFilter = cfg.Engine.LevelsFilter.MaxDistanceTicks.Count > 0
+                                   ? cfg.Engine.LevelsFilter
+                                   : cfg.Engine.Filter,
+                Instruments  = instrDict,
+                TimezoneId   = cfg.TimezoneId,
+            };
+        });
+
+        // Real M0.5 SignalEngine.
+        services.AddSingleton<SignalEngine>(sp =>
+        {
             var journal = sp.GetRequiredService<Channel<JournalMsg>>();
-            var alerts = sp.GetRequiredService<Channel<AlertMessage>>();
-            var ws = sp.GetRequiredService<Channel<WsMessage>>();
+            var alerts  = sp.GetRequiredService<Channel<AlertMessage>>();
+            var ws      = sp.GetRequiredService<Channel<WsMessage>>();
+            var adapter = sp.GetRequiredService<IMarketDataAdapter>();
+
             return new SignalEngine(
-                sp.GetRequiredService<AbsorptionEngineStub>(),
-                sp.GetRequiredService<SignalScorerStub>(),
                 sp.GetRequiredService<IClock>(),
+                sp.GetRequiredService<OrderBook>(),
+                sp.GetRequiredService<AbsorptionEngine>(),
+                sp.GetRequiredService<LevelCache>(),
+                new LevelProximityTrigger(),
+                new AbsoluteThresholdFeatureSource(),
+                new SignalScorer(),
+                new CooldownFilter(),
+                new DailyCapFilter(),
+                new HealthGate(),
+                new SignalReferenceCalculator(),
+                new OutcomeTracker(sp.GetRequiredService<ISnapshotRepository>(),
+                    sp.GetRequiredService<IClock>()),
+                sp.GetRequiredService<SignalEngineConfig>(),
                 journal.Writer, alerts.Writer, ws.Writer,
-                s => new SignalWsMessage(Interlocked.Increment(ref wsSeq), SignalDto.From(s)),
-                tickSize, minFinalScore, invalidationBufferTicks);
+                () => adapter.Health);
         });
 
         // Processing loop.
-        services.AddSingleton(sp => new ProcessingLoop(
+        services.AddSingleton<ProcessingLoop>(sp => new ProcessingLoop(
             sp.GetRequiredService<Channel<MarketDataEvent>>().Reader,
             (EventDrivenClock)sp.GetRequiredService<IClock>(),
             sp.GetRequiredService<SignalEngine>()));
@@ -115,14 +148,14 @@ public static partial class CompositionRoot
         });
 
         // Journal writer + the three consumer services + adapter host.
-        services.AddSingleton(sp => new SignalBot.Journal.JournalWriter(
+        services.AddSingleton<JournalWriter>(sp => new JournalWriter(
             sp.GetRequiredService<Channel<JournalMsg>>().Reader,
             sp.GetRequiredService<ISignalRepository>(),
-            sp.GetRequiredService<ILogger<SignalBot.Journal.JournalWriter>>()));
+            sp.GetRequiredService<ILogger<JournalWriter>>()));
 
         services.AddHostedService(sp =>
             new JournalConsumerHostedService(
-                sp.GetRequiredService<SignalBot.Journal.JournalWriter>()));
+                sp.GetRequiredService<JournalWriter>()));
 
         services.AddHostedService(sp =>
             new AlertConsumerHostedService(
@@ -143,5 +176,13 @@ public static partial class CompositionRoot
                 sp.GetRequiredService<ILogger<AdapterHostedService>>()));
 
         return services;
+    }
+
+    /// <summary>
+    /// No-op snapshot repository for M0.5 (SQLite impl in M0.6+).
+    /// </summary>
+    private sealed class NullSnapshotRepository : ISnapshotRepository
+    {
+        public Task InsertAsync(MarketSnapshot snapshot, CancellationToken ct) => Task.CompletedTask;
     }
 }

@@ -12,10 +12,13 @@ namespace SignalBot.Levels;
 /// consistent snapshot. Expiry is evaluated against event time (clock.UtcNow),
 /// never wall-clock, so replay matches live (02 §3,§4).
 /// </summary>
-public sealed class LevelCache
+public class LevelCache
 {
     private readonly IClock _clock;
     private volatile IReadOnlyList<OptionsLevel> _levels = Array.Empty<OptionsLevel>();
+
+    /// <summary>Protected ctor for test subclasses that override ActiveLevels.</summary>
+    protected LevelCache() => _clock = null!;
 
     public LevelCache(IClock clock) => _clock = clock;
 
@@ -23,7 +26,25 @@ public sealed class LevelCache
 
     public IReadOnlyList<OptionsLevel> All => _levels;
 
-    public IReadOnlyList<OptionsLevel> ActiveLevels(string tradeSymbol)
+    /// <summary>
+    /// All non-expired levels regardless of symbol. The SignalEngine filters by
+    /// symbol itself. Virtual so test subclasses can inject a fixed list without
+    /// needing a clock.
+    /// </summary>
+    public virtual IReadOnlyList<OptionsLevel> ActiveLevels
+    {
+        get
+        {
+            var now = _clock.UtcNow;
+            return _levels
+                .Where(l => l.ValidFromUtc <= now
+                            && (l.ValidUntilUtc is null || l.ValidUntilUtc.Value > now))
+                .ToList();
+        }
+    }
+
+    /// <summary>Returns active levels filtered to a specific trade symbol.</summary>
+    public IReadOnlyList<OptionsLevel> ActiveLevelsFor(string tradeSymbol)
     {
         var now = _clock.UtcNow;
         return _levels
