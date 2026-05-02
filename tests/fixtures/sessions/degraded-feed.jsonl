@@ -1,0 +1,4 @@
+{ "kind": "quote", "symbol": "ES", "feedTimeUtc": "2026-06-28T15:00:00.000Z", "recvTimeUtc": "2026-06-28T15:00:00.000Z", "sequence": 1, "bestBid": 6424.75, "bestBidSize": 120, "bestAsk": 6425.00, "bestAskSize": 800 }
+{ "kind": "trade", "symbol": "ES", "feedTimeUtc": "2026-06-28T15:00:00.500Z", "recvTimeUtc": "2026-06-28T15:00:00.500Z", "sequence": 2, "price": 6425.00, "size": 300, "aggressor": "Buy", "bestBid": 6424.75, "bestAsk": 6425.00 }
+{ "kind": "trade", "symbol": "ES", "feedTimeUtc": "2026-06-28T15:00:01.000Z", "recvTimeUtc": "2026-06-28T15:00:01.000Z", "sequence": 3, "price": 6425.00, "size": 350, "aggressor": "Buy", "bestBid": 6424.75, "bestAsk": 6425.00 }
+{ "kind": "trade", "symbol": "ES", "feedTimeUtc": "2026-06-28T15:00:01.500Z", "recvTimeUtc": "2026-06-28T15:00:01.500Z", "sequence": 4, "price": 6425.00, "size": 500, "aggressor": "Buy", "bestBid": 6424.75, "bestAsk": 6425.00 }

@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\SignalBot.Absorption\SignalBot.Absorption.csproj" />
     <ProjectReference Include="..\..\src\SignalBot.Core\SignalBot.Core.csproj" />
     <ProjectReference Include="..\..\src\SignalBot.Journal\SignalBot.Journal.csproj" />
     <ProjectReference Include="..\..\src\SignalBot.Levels\SignalBot.Levels.csproj" />
@@ -29,6 +30,9 @@
 
   <ItemGroup>
     <None Include="..\fixtures\sessions\*.*" LinkBase="fixtures\sessions">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\fixtures\golden\*.*" LinkBase="fixtures\golden">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
