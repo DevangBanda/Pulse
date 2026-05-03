@@ -236,8 +236,20 @@ public sealed class DtcMarketDataAdapter : IMarketDataAdapter
         switch (frame.Type)
         {
             case DtcMessageType.Heartbeat:
-                // Inbound heartbeat resets staleness; nothing to emit.
+            {
+                // Check staleness for each tracked symbol on every heartbeat.
+                // Heartbeats arrive even when market data has stopped, making them
+                // the right hook to detect the Stale condition (01 §7).
+                var now = _time.GetUtcNow().UtcDateTime;
+                foreach (var inst in _bySymbolId.Values)
+                {
+                    var state = _health.CheckStaleness();
+                    if (state.HasValue)
+                        await _channel.Writer.WriteAsync(
+                            new FeedStatusEvent(inst.Symbol, now, now, NextSeq(), state.Value, "stale"), ct);
+                }
                 break;
+            }
 
             case DtcMessageType.MarketDataUpdateBidAsk:
             {

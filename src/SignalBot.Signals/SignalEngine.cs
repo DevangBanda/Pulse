@@ -113,6 +113,11 @@ public sealed class SignalEngine
             edc.Advance(ev.FeedTimeUtc);
         DateTime now = _clock.UtcNow;
 
+        // Guard: only process events for configured instruments so NQ events
+        // cannot corrupt the ES book (or vice-versa) when multi-symbol is enabled.
+        if (!_config.Instruments.TryGetValue(ev.Symbol, out var inst))
+            return;
+
         // Keep the book current so proximity/health/snapshots use live depth.
         switch (ev)
         {
@@ -122,9 +127,6 @@ public sealed class SignalEngine
 
         // Let outcome horizons fire on every event (causal, event-driven).
         _outcomeTracker.OnEvent(ev, BuildSnapshotJson());
-
-        if (!_config.Instruments.TryGetValue(ev.Symbol, out var inst))
-            return;
 
         Px price = CurrentPrice(ev, inst);
 
