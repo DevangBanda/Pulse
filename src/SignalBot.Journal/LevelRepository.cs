@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Dapper;
 using SignalBot.Core.Enums;
 using SignalBot.Core.Models;
+using SignalBot.Core.Time;
 using SignalBot.Journal.Data;
 using SignalBot.Journal.Rows;
 
@@ -20,8 +21,13 @@ namespace SignalBot.Journal;
 public sealed class LevelRepository : ILevelRepository
 {
     private readonly SqliteConnectionFactory _factory;
+    private readonly IClock _clock;
 
-    public LevelRepository(SqliteConnectionFactory factory) => _factory = factory;
+    public LevelRepository(SqliteConnectionFactory factory, IClock clock)
+    {
+        _factory = factory;
+        _clock   = clock;
+    }
 
     public async Task<IReadOnlyList<OptionsLevel>> ListAsync(string? symbol, bool activeOnly, CancellationToken ct)
     {
@@ -72,7 +78,7 @@ VALUES
             l.Notes,
             ValidFromUtc  = Iso(l.ValidFromUtc),
             ValidUntilUtc = l.ValidUntilUtc is { } u ? Iso(u) : (string?)null,
-            CreatedAtUtc  = Iso(l.ValidFromUtc)
+            CreatedAtUtc  = Iso(_clock.UtcNow)
         }, cancellationToken: ct));
         return l.Id;
     }
@@ -106,7 +112,7 @@ WHERE id = @Id";
             l.Notes,
             ValidFromUtc  = Iso(l.ValidFromUtc),
             ValidUntilUtc = l.ValidUntilUtc is { } u ? Iso(u) : (string?)null,
-            UpdatedAtUtc  = Iso(l.ValidFromUtc)
+            UpdatedAtUtc  = Iso(_clock.UtcNow)
         }, cancellationToken: ct));
     }
 
@@ -115,14 +121,15 @@ WHERE id = @Id";
         const string sql = @"
 UPDATE manual_levels
 SET valid_until_utc = @ValidUntilUtc,
-    updated_at_utc  = @ValidUntilUtc
+    updated_at_utc  = @UpdatedAtUtc
 WHERE id = @Id";
 
         await using var conn = _factory.Open();
         await conn.ExecuteAsync(new CommandDefinition(sql, new
         {
             Id            = id.ToString(),
-            ValidUntilUtc = Iso(validUntilUtc)
+            ValidUntilUtc = Iso(validUntilUtc),
+            UpdatedAtUtc  = Iso(_clock.UtcNow)
         }, cancellationToken: ct));
     }
 

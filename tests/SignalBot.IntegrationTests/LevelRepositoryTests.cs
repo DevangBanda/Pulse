@@ -3,19 +3,27 @@ using System.Threading;
 using FluentAssertions;
 using SignalBot.Core.Enums;
 using SignalBot.Core.Models;
+using SignalBot.Core.Time;
 using SignalBot.Journal;
 using Xunit;
 
 namespace SignalBot.IntegrationTests;
 
+/// <summary>Fixed-time clock for integration tests — wall-clock independent.</summary>
+internal sealed class FixedClock : IClock
+{
+    public DateTime UtcNow { get; set; } = new(2026, 6, 28, 15, 0, 0, DateTimeKind.Utc);
+}
+
 public sealed class LevelRepositoryTests : IDisposable
 {
     private readonly TempDb _db = new();
+    private readonly FixedClock _clock = new();
 
     [Fact]
     public async Task Create_then_List_round_trips_the_level()
     {
-        var repo = new LevelRepository(_db.Factory);
+        var repo = new LevelRepository(_db.Factory, _clock);
         var level = new OptionsLevel
         {
             Id           = Guid.NewGuid(),
@@ -45,7 +53,7 @@ public sealed class LevelRepositoryTests : IDisposable
     [Fact]
     public async Task Update_changes_persisted_fields()
     {
-        var repo = new LevelRepository(_db.Factory);
+        var repo = new LevelRepository(_db.Factory, _clock);
         var id   = Guid.NewGuid();
         await repo.CreateAsync(NewLevel(id, 6400m, 5), CancellationToken.None);
 
@@ -60,7 +68,7 @@ public sealed class LevelRepositoryTests : IDisposable
     [Fact]
     public async Task SoftDelete_sets_valid_until_and_drops_from_active_list()
     {
-        var repo = new LevelRepository(_db.Factory);
+        var repo = new LevelRepository(_db.Factory, _clock);
         var id   = Guid.NewGuid();
         await repo.CreateAsync(NewLevel(id, 6400m, 5), CancellationToken.None);
 
