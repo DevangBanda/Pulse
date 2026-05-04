@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Serilog;
+using SignalBot.App.Web;
 using SignalBot.Core.Channels;
 using SignalBot.Core.Config;
 using SignalBot.Core.Models;
@@ -33,6 +34,7 @@ public static partial class CompositionRoot
         app.UseStaticFiles();
         app.UseWebSockets();
         app.MapControllers();
+        app.MapLevelsApi();
 
         app.Map("/ws", async context =>
         {
@@ -77,6 +79,12 @@ public static partial class CompositionRoot
         services.AddSingleton(ChannelFactory.CreateWs());
 
         services.AddSingleton<ISignalRepository, SignalRepository>();
+
+        services.AddSingleton<SignalBot.Core.Models.ILevelRepository>(
+            sp => new SignalBot.Journal.LevelRepository(
+                sp.GetRequiredService<SignalBot.Journal.Data.SqliteConnectionFactory>(),
+                sp.GetRequiredService<SignalBot.Core.Time.IClock>()));
+        services.AddSingleton<SignalBot.Levels.LevelManager>();
     }
 
     private static void ValidateConfig(WebApplication app)

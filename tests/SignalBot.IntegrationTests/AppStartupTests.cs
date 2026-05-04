@@ -8,6 +8,7 @@ using Xunit;
 
 namespace SignalBot.IntegrationTests;
 
+[Collection("WebApp")]
 public sealed class AppStartupTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;
