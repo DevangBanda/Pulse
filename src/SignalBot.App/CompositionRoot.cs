@@ -24,6 +24,11 @@ public static partial class CompositionRoot
 
         builder.Services.AddControllers();
 
+        // Minimal API endpoints use a separate JSON serializer from MVC controllers;
+        // this ensures LevelDto properties are camelCase in /api/levels responses.
+        builder.Services.ConfigureHttpJsonOptions(o =>
+            o.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase);
+
         builder.Services.AddFakeFeedPipeline(builder.Configuration);
 
         var app = builder.Build();

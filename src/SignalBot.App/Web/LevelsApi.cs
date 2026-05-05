@@ -35,6 +35,7 @@ public static class LevelsApi
             if (!Guid.TryParse(id, out var guid)) return Results.BadRequest(new { errors = new[] { "id must be a GUID" } });
             var domain = dto.ToDomain(guid, clock);
             var errors = await mgr.UpdateAsync(domain, ct);
+            if (errors.Count == 1 && errors[0] == "Not found") return Results.NotFound();
             if (errors.Count > 0) return Results.BadRequest(new { errors });
             return Results.Ok(LevelDto.From(domain));
         });
@@ -42,7 +43,8 @@ public static class LevelsApi
         group.MapDelete("/{id}", async (string id, LevelManager mgr, IClock clock, CancellationToken ct) =>
         {
             if (!Guid.TryParse(id, out var guid)) return Results.BadRequest(new { errors = new[] { "id must be a GUID" } });
-            await mgr.DeleteAsync(guid, clock.UtcNow, ct);
+            var found = await mgr.DeleteAsync(guid, clock.UtcNow, ct);
+            if (!found) return Results.NotFound();
             return Results.NoContent();
         });
 

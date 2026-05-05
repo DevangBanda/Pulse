@@ -21,12 +21,16 @@ public interface ILevelRepository
     /// <summary>Inserts a new level row. Returns the persisted <see cref="OptionsLevel.Id"/>.</summary>
     Task<Guid> CreateAsync(OptionsLevel l, CancellationToken ct);
 
-    /// <summary>Updates all mutable fields of an existing level row, matched by <see cref="OptionsLevel.Id"/>.</summary>
-    Task UpdateAsync(OptionsLevel l, CancellationToken ct);
+    /// <summary>
+    /// Updates all mutable fields of an existing level row, matched by <see cref="OptionsLevel.Id"/>.
+    /// Returns <c>true</c> if the row was found and updated; <c>false</c> if no row matched the id.
+    /// </summary>
+    Task<bool> UpdateAsync(OptionsLevel l, CancellationToken ct);
 
     /// <summary>
     /// Soft-deletes a level by setting <c>valid_until_utc</c> to <paramref name="validUntilUtc"/>.
     /// The row is then excluded from <c>activeOnly</c> queries.
+    /// Returns <c>true</c> if the row was found and soft-deleted; <c>false</c> if no row matched the id.
     /// </summary>
-    Task SoftDeleteAsync(Guid id, DateTime validUntilUtc, CancellationToken ct);
+    Task<bool> SoftDeleteAsync(Guid id, DateTime validUntilUtc, CancellationToken ct);
 }

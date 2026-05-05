@@ -57,9 +57,28 @@ public sealed class LevelManagerTests : IDisposable
         await mgr.CreateAsync(Valid(id), CancellationToken.None);
         cache.All.Should().ContainSingle();
 
-        await mgr.DeleteAsync(id, new DateTime(2026, 6, 28, 20, 0, 0, DateTimeKind.Utc), CancellationToken.None);
+        var found = await mgr.DeleteAsync(id, new DateTime(2026, 6, 28, 20, 0, 0, DateTimeKind.Utc), CancellationToken.None);
 
+        found.Should().BeTrue();
         cache.All.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task UpdateAsync_returns_not_found_error_for_unknown_id()
+    {
+        var mgr = NewManager(out _);
+        var errors = await mgr.UpdateAsync(Valid(Guid.NewGuid()), CancellationToken.None);
+
+        errors.Should().ContainSingle().Which.Should().Be("Not found");
+    }
+
+    [Fact]
+    public async Task DeleteAsync_returns_false_for_unknown_id()
+    {
+        var mgr = NewManager(out _);
+        var found = await mgr.DeleteAsync(Guid.NewGuid(), new DateTime(2026, 6, 28, 20, 0, 0, DateTimeKind.Utc), CancellationToken.None);
+
+        found.Should().BeFalse();
     }
 
     private static OptionsLevel Valid(Guid id) => new()

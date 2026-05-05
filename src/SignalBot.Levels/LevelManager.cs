@@ -40,15 +40,21 @@ public sealed class LevelManager
         var errors = _validator.Validate(l);
         if (errors.Count > 0) return errors;
 
-        await _repo.UpdateAsync(l, ct);
+        var found = await _repo.UpdateAsync(l, ct);
+        if (!found) return new[] { "Not found" };
         await RefreshCacheAsync(ct);
         return Array.Empty<string>();
     }
 
-    public async Task DeleteAsync(Guid id, DateTime validUntilUtc, CancellationToken ct)
+    /// <summary>
+    /// Soft-deletes a level. Returns <c>true</c> if the row existed and was deleted;
+    /// <c>false</c> if the id was not found.
+    /// </summary>
+    public async Task<bool> DeleteAsync(Guid id, DateTime validUntilUtc, CancellationToken ct)
     {
-        await _repo.SoftDeleteAsync(id, validUntilUtc, ct);
-        await RefreshCacheAsync(ct);
+        var found = await _repo.SoftDeleteAsync(id, validUntilUtc, ct);
+        if (found) await RefreshCacheAsync(ct);
+        return found;
     }
 
     private async Task RefreshCacheAsync(CancellationToken ct)

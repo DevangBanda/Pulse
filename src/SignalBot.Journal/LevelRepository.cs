@@ -83,7 +83,7 @@ VALUES
         return l.Id;
     }
 
-    public async Task UpdateAsync(OptionsLevel l, CancellationToken ct)
+    public async Task<bool> UpdateAsync(OptionsLevel l, CancellationToken ct)
     {
         const string sql = @"
 UPDATE manual_levels SET
@@ -100,7 +100,7 @@ UPDATE manual_levels SET
 WHERE id = @Id";
 
         await using var conn = _factory.Open();
-        await conn.ExecuteAsync(new CommandDefinition(sql, new
+        var rows = await conn.ExecuteAsync(new CommandDefinition(sql, new
         {
             Id            = l.Id.ToString(),
             l.SourceSymbol,
@@ -114,9 +114,10 @@ WHERE id = @Id";
             ValidUntilUtc = l.ValidUntilUtc is { } u ? Iso(u) : (string?)null,
             UpdatedAtUtc  = Iso(_clock.UtcNow)
         }, cancellationToken: ct));
+        return rows > 0;
     }
 
-    public async Task SoftDeleteAsync(Guid id, DateTime validUntilUtc, CancellationToken ct)
+    public async Task<bool> SoftDeleteAsync(Guid id, DateTime validUntilUtc, CancellationToken ct)
     {
         const string sql = @"
 UPDATE manual_levels
@@ -125,12 +126,13 @@ SET valid_until_utc = @ValidUntilUtc,
 WHERE id = @Id";
 
         await using var conn = _factory.Open();
-        await conn.ExecuteAsync(new CommandDefinition(sql, new
+        var rows = await conn.ExecuteAsync(new CommandDefinition(sql, new
         {
             Id            = id.ToString(),
             ValidUntilUtc = Iso(validUntilUtc),
             UpdatedAtUtc  = Iso(_clock.UtcNow)
         }, cancellationToken: ct));
+        return rows > 0;
     }
 
     // --- helpers ---

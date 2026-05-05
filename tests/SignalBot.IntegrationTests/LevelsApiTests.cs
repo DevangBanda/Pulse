@@ -64,6 +64,28 @@ public sealed class LevelsApiTests : IClassFixture<TestApp>
         active.Should().NotContain(l => l.Id == created.Id);
     }
 
+    [Fact]
+    public async Task Put_unknown_id_returns_404()
+    {
+        var client = _app.CreateClient();
+        var unknownId = Guid.NewGuid().ToString();
+
+        var put = await client.PutAsJsonAsync($"/api/levels/{unknownId}", ValidBody());
+
+        put.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Delete_unknown_id_returns_404()
+    {
+        var client = _app.CreateClient();
+        var unknownId = Guid.NewGuid().ToString();
+
+        var del = await client.DeleteAsync($"/api/levels/{unknownId}");
+
+        del.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
     private sealed record LevelResponse(string Id, decimal LevelPrice, string Bias, int Strength);
     private sealed record ErrorResponse(string[] Errors);
 }
