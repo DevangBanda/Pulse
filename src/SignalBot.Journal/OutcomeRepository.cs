@@ -51,6 +51,8 @@ VALUES
    @TimeToMfeSeconds, @TimeToMaeSeconds, @TimeToTargetSeconds, @TimeToStopSeconds,
    @UserGrade, @UserNotes, @CreatedAtUtc, @UpdatedAtUtc)
 ON CONFLICT(signal_id) DO UPDATE SET
+   -- created_at_utc is intentionally excluded: it is written on first INSERT and
+   -- must never be overwritten by a subsequent upsert (creation timestamp is immutable).
    id                      = excluded.id,
    was_taken               = excluded.was_taken,
    result                  = excluded.result,

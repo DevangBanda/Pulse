@@ -4,6 +4,8 @@ namespace SignalBot.Journal.Rows;
 // Columns mapped explicitly via SQL aliases.
 internal sealed class OutcomeRow
 {
+    // Nullable: ALTER TABLE ADD COLUMN without a DEFAULT means rows inserted before
+    // migration 003 will have NULL here. Callers (e.g. GetOutcomeAsync) map null → Guid.Empty.
     public string? Id { get; init; }
     public string SignalId { get; init; } = "";
     public long? WasTaken { get; init; }

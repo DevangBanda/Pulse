@@ -107,6 +107,8 @@ LIMIT  1";
 
         return new SignalOutcome
         {
+            // Guid.Empty is safe here: no V0 code path reads outcome rows that predate
+            // migration 003 as a meaningful identity (those rows have no usable Id anyway).
             Id                    = r.Id is not null ? Guid.Parse(r.Id) : Guid.Empty,
             SignalId              = Guid.Parse(r.SignalId),
             WasTaken              = r.WasTaken is null ? null : r.WasTaken != 0,
@@ -130,7 +132,12 @@ LIMIT  1";
         };
     }
 
+    // Guard against empty strings that can arise from rows inserted before migration 003,
+    // where feed_time_utc (or similar columns) may have been stored as "".
+    // Return DateTime.MinValue rather than throwing FormatException.
     private static DateTime ParseUtc(string s) =>
-        DateTime.Parse(s, CultureInfo.InvariantCulture,
-            DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
+        string.IsNullOrEmpty(s)
+            ? DateTime.MinValue
+            : DateTime.Parse(s, CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
 }
