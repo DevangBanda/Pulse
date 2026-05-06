@@ -60,10 +60,51 @@ public sealed class SignalRepository : ISignalRepository
         return Task.FromResult<IReadOnlyList<SignalRow>>(Array.Empty<SignalRow>());
     }
 
-    public Task<SignalRow?> GetAsync(Guid id, CancellationToken ct)
+    public async Task<SignalRow?> GetAsync(Guid id, CancellationToken ct)
     {
-        // Stub — full lookup implementation deferred to 0.6.
-        return Task.FromResult<SignalRow?>(null);
+        using var conn = _factory.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT id             AS Id,
+                   created_at_utc AS CreatedAtUtc,
+                   symbol         AS Symbol,
+                   direction      AS Direction,
+                   setup_type     AS SetupType,
+                   level_id       AS LevelId,
+                   level_price    AS LevelPrice,
+                   score          AS Score,
+                   features_json  AS FeaturesJson,
+                   alert_text     AS AlertText,
+                   session_date   AS SessionDate
+            FROM trading_signals
+            WHERE id = @id
+            LIMIT 1
+            """;
+        cmd.Parameters.AddWithValue("@id", id.ToString());
+
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct))
+            return null;
+
+        return new SignalRow
+        {
+            Id             = Guid.Parse(reader.GetString(reader.GetOrdinal("Id"))),
+            CreatedAtUtc   = DateTime.Parse(reader.GetString(reader.GetOrdinal("CreatedAtUtc")),
+                                 System.Globalization.CultureInfo.InvariantCulture,
+                                 System.Globalization.DateTimeStyles.AdjustToUniversal |
+                                 System.Globalization.DateTimeStyles.AssumeUniversal),
+            Symbol         = reader.GetString(reader.GetOrdinal("Symbol")),
+            Direction      = reader.GetString(reader.GetOrdinal("Direction")),
+            SetupType      = reader.GetString(reader.GetOrdinal("SetupType")),
+            LevelId        = reader.IsDBNull(reader.GetOrdinal("LevelId")) || string.IsNullOrEmpty(reader.GetString(reader.GetOrdinal("LevelId")))
+                                 ? null
+                                 : Guid.Parse(reader.GetString(reader.GetOrdinal("LevelId"))),
+            LevelPrice     = (decimal)reader.GetDouble(reader.GetOrdinal("LevelPrice")),
+            Score          = reader.GetDouble(reader.GetOrdinal("Score")),
+            FeaturesJson   = reader.GetString(reader.GetOrdinal("FeaturesJson")),
+            AlertText      = reader.GetString(reader.GetOrdinal("AlertText")),
+            SessionDate    = reader.GetString(reader.GetOrdinal("SessionDate")),
+        };
     }
 
     private static string BuildFeaturesJson(TradingSignal s)
