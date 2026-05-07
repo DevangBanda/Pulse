@@ -40,6 +40,7 @@ public static partial class CompositionRoot
         app.UseWebSockets();
         app.MapControllers();
         app.MapLevelsApi();
+        app.MapSignalsApi();
 
         app.Map("/ws", async context =>
         {
@@ -84,6 +85,16 @@ public static partial class CompositionRoot
         services.AddSingleton(ChannelFactory.CreateWs());
 
         services.AddSingleton<ISignalRepository, SignalRepository>();
+
+        services.AddSingleton<IOutcomeRepository>(
+            sp => new OutcomeRepository(
+                sp.GetRequiredService<SqliteConnectionFactory>()));
+        services.AddSingleton<ITagRepository>(
+            sp => new TagRepository(
+                sp.GetRequiredService<SqliteConnectionFactory>()));
+        services.AddSingleton<ISnapshotReadRepository>(
+            sp => new SnapshotReadRepository(
+                sp.GetRequiredService<SqliteConnectionFactory>()));
 
         services.AddSingleton<SignalBot.Core.Models.ILevelRepository>(
             sp => new SignalBot.Journal.LevelRepository(

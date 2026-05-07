@@ -1,5 +1,8 @@
+using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using SignalBot.Core.Models;
+using SignalBot.Journal;
 
 namespace SignalBot.App.Web;
 
@@ -55,6 +58,50 @@ public sealed record SignalDto
             FinalScore = s.FinalScore,
             TimestampUtc = s.TimestampUtc.ToString("o"),
             Features = features,
+        };
+    }
+
+    /// <summary>
+    /// Maps a persisted <see cref="SignalRow"/> (read from the DB) to the wire DTO.
+    /// Per-component scores (Absorption/Liquidity/MarketContext) are not stored in the
+    /// trading_signals table; they default to 0 for rows read from persistence.
+    /// Features are deserialized from the stored JSON blob.
+    /// </summary>
+    public static SignalDto From(SignalRow r)
+    {
+        Dictionary<string, double> features;
+        try
+        {
+            features = string.IsNullOrWhiteSpace(r.FeaturesJson)
+                ? new Dictionary<string, double>()
+                : JsonSerializer.Deserialize<Dictionary<string, double>>(r.FeaturesJson)
+                  ?? new Dictionary<string, double>();
+        }
+        catch (JsonException)
+        {
+            features = new Dictionary<string, double>();
+        }
+
+        return new SignalDto
+        {
+            Id                 = r.Id.ToString(),
+            Symbol             = r.Symbol,
+            Direction          = r.Direction,
+            SetupType          = r.SetupType,
+            LevelPrice         = r.LevelPrice,
+            LevelType          = "",          // not stored in trading_signals (V0)
+            LevelStrength      = 0,           // not stored in trading_signals (V0)
+            LevelId            = r.LevelId?.ToString(),
+            EntryReference     = r.LevelPrice, // best available proxy from the stored row
+            Invalidation       = 0m,
+            Target1            = null,
+            Target2            = null,
+            AbsorptionScore    = 0d,
+            LiquidityScore     = 0d,
+            MarketContextScore = 0d,
+            FinalScore         = r.Score,
+            TimestampUtc       = r.CreatedAtUtc.ToString("o"),
+            Features           = features,
         };
     }
 }
