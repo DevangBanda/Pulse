@@ -96,7 +96,7 @@ public sealed class SignalRepository : ISignalRepository
             Symbol         = reader.GetString(reader.GetOrdinal("Symbol")),
             Direction      = reader.GetString(reader.GetOrdinal("Direction")),
             SetupType      = reader.GetString(reader.GetOrdinal("SetupType")),
-            LevelId        = reader.IsDBNull(reader.GetOrdinal("LevelId")) || string.IsNullOrEmpty(reader.GetString(reader.GetOrdinal("LevelId")))
+            LevelId        = string.IsNullOrEmpty(reader.GetString(reader.GetOrdinal("LevelId")))
                                  ? null
                                  : Guid.Parse(reader.GetString(reader.GetOrdinal("LevelId"))),
             LevelPrice     = (decimal)reader.GetDouble(reader.GetOrdinal("LevelPrice")),
