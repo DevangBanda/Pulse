@@ -65,7 +65,7 @@ public sealed class SignalsApiTests : IClassFixture<TestApp>
         };
 
         var put = await client.PutAsJsonAsync($"/api/signals/{id}/outcome", body);
-        put.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        put.StatusCode.Should().Be(HttpStatusCode.OK);
 
         var detail = await client.GetFromJsonAsync<DetailResponse>($"/api/signals/{id}");
         detail!.Outcome.Should().NotBeNull();
@@ -80,7 +80,7 @@ public sealed class SignalsApiTests : IClassFixture<TestApp>
         var client = _app.CreateClient();
 
         var post = await client.PostAsJsonAsync($"/api/signals/{id}/tags", new { tag = "clean-break" });
-        post.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        post.StatusCode.Should().Be(HttpStatusCode.Created);
 
         var detail = await client.GetFromJsonAsync<DetailResponse>($"/api/signals/{id}");
         detail!.Tags.Should().Contain("clean-break");

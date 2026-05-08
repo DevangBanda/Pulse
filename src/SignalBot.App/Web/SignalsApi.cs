@@ -51,7 +51,7 @@ public static class SignalsApi
             if (await signals.GetAsync(guid, ct) is null) return Results.NotFound();
 
             await outcomes.UpsertAsync(dto.ToDomain(guid, clock), ct);
-            return Results.NoContent();
+            return Results.Ok();
         });
 
         // POST /api/signals/{id}/tags  — append a tag (duplicates silently ignored)
@@ -64,12 +64,12 @@ public static class SignalsApi
             if (await signals.GetAsync(guid, ct) is null) return Results.NotFound();
 
             await tags.AddAsync(guid, req.Tag.Trim(), clock.UtcNow, ct);
-            return Results.NoContent();
+            return Results.Created($"/api/signals/{guid}/tags", new { tag = req.Tag.Trim() });
         });
 
         return app;
     }
-}
 
-/// <summary>Request body for POST /api/signals/{id}/tags.</summary>
-public sealed record TagRequest(string Tag);
+    /// <summary>Request body for POST /api/signals/{id}/tags.</summary>
+    public sealed record TagRequest(string Tag);
+}
