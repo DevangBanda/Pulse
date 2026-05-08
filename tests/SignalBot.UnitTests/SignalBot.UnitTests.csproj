@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <EnforceBannedSymbols>false</EnforceBannedSymbols>
@@ -21,5 +22,6 @@
     <ProjectReference Include="..\..\src\SignalBot.Signals\SignalBot.Signals.csproj" />
     <ProjectReference Include="..\..\src\SignalBot.App\SignalBot.App.csproj" />
     <ProjectReference Include="..\..\src\SignalBot.Absorption\SignalBot.Absorption.csproj" />
+    <ProjectReference Include="..\..\src\SignalBot.Alerts\SignalBot.Alerts.csproj" />
   </ItemGroup>
 </Project>
