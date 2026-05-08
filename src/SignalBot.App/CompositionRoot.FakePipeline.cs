@@ -71,9 +71,27 @@ public static partial class CompositionRoot
         // Null snapshot repository (M0.5; real SQLite impl in M0.6+).
         services.AddSingleton<ISnapshotRepository, NullSnapshotRepository>();
 
-        // WebSocket hub + alert sink.
+        // WebSocket hub.
         services.AddSingleton<WebSocketHub>();
-        services.AddSingleton<LogOnlyAlertSink>();
+
+        // Alert sinks: LogOnly always runs (structured log); Desktop + Sound gated by config.
+        services.AddSingleton<SignalBot.App.Alerts.LogOnlyAlertSink>();
+        services.AddSingleton<SignalBot.Alerts.AlertFormatter>();
+        services.AddSingleton<System.Collections.Generic.IReadOnlyList<SignalBot.Alerts.IAlertSink>>(sp =>
+        {
+            var cfg = sp.GetRequiredService<AppConfig>().Alerts;
+            var log = sp.GetRequiredService<Serilog.ILogger>();
+            var sinks = new System.Collections.Generic.List<SignalBot.Alerts.IAlertSink>
+            {
+                // LogOnly is always registered so every alert appears in structured logs.
+                sp.GetRequiredService<SignalBot.App.Alerts.LogOnlyAlertSink>()
+            };
+            if (cfg.Desktop) sinks.Add(new SignalBot.Alerts.DesktopNotificationSink(log));
+            if (cfg.Sound) sinks.Add(new SignalBot.Alerts.SoundSink(
+                string.IsNullOrWhiteSpace(cfg.SoundPath) ? null : cfg.SoundPath, log));
+            return sinks;
+        });
+        services.AddSingleton<SignalBot.Alerts.AlertDispatcher>();
 
         // Build the SignalEngineConfig for the M0.5 engine from AppConfig.
         services.AddSingleton<SignalEngineConfig>(sp =>
@@ -160,7 +178,7 @@ public static partial class CompositionRoot
         services.AddHostedService(sp =>
             new AlertConsumerHostedService(
                 sp.GetRequiredService<Channel<AlertMessage>>().Reader,
-                sp.GetRequiredService<LogOnlyAlertSink>()));
+                sp.GetRequiredService<SignalBot.Alerts.AlertDispatcher>()));
 
         services.AddHostedService(sp =>
             new WsConsumerHostedService(

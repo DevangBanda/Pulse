@@ -2,7 +2,7 @@ using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Hosting;
-using SignalBot.App.Alerts;
+using SignalBot.Alerts;
 using SignalBot.App.Web;
 using SignalBot.Core.Channels;
 using SignalBot.Journal;
@@ -27,17 +27,12 @@ public sealed class JournalConsumerHostedService : IHostedService
 public sealed class AlertConsumerHostedService : IHostedService
 {
     private readonly ChannelReader<AlertMessage> _reader;
-    private readonly LogOnlyAlertSink _sink;
+    private readonly AlertDispatcher _dispatcher;
     private readonly CancellationTokenSource _cts = new();
     private Task? _task;
-    public AlertConsumerHostedService(ChannelReader<AlertMessage> reader, LogOnlyAlertSink sink)
-    { _reader = reader; _sink = sink; }
-    public Task StartAsync(CancellationToken ct) { _task = Task.Run(() => DrainAsync(_cts.Token)); return Task.CompletedTask; }
-    private async Task DrainAsync(CancellationToken ct)
-    {
-        await foreach (var msg in _reader.ReadAllAsync(ct))
-            await _sink.DispatchAsync(msg, ct);
-    }
+    public AlertConsumerHostedService(ChannelReader<AlertMessage> reader, AlertDispatcher dispatcher)
+    { _reader = reader; _dispatcher = dispatcher; }
+    public Task StartAsync(CancellationToken ct) { _task = Task.Run(() => _dispatcher.RunAsync(_reader, _cts.Token)); return Task.CompletedTask; }
     public async Task StopAsync(CancellationToken ct) { _cts.Cancel(); if (_task is not null) await Task.WhenAny(_task, Task.Delay(2000, ct)); }
 }
 

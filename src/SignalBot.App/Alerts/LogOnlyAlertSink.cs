@@ -1,24 +1,26 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using SignalBot.Core.Channels;
+using SignalBot.Alerts;
+using SignalBot.Core.Models;
 
 namespace SignalBot.App.Alerts;
 
 /// <summary>
-/// STUB — real desktop/sound sinks ship in milestone 0.6.
-/// Logs the alert with the mandatory "Manual confirmation required." disclaimer so
-/// the end-to-end path is observable in 0.2 without OS integration (ADR-0006).
+/// Always-on logging sink — keeps every alert observable in structured logs
+/// regardless of whether desktop/sound sinks are enabled. Implements IAlertSink
+/// so it participates in the AlertDispatcher fan-out alongside the real sinks.
 /// </summary>
-public sealed class LogOnlyAlertSink
+public sealed class LogOnlyAlertSink : IAlertSink
 {
     private readonly ILogger<LogOnlyAlertSink> _log;
 
     public LogOnlyAlertSink(ILogger<LogOnlyAlertSink> log) => _log = log;
 
-    public Task DispatchAsync(AlertMessage msg, CancellationToken ct)
+    public Task DispatchAsync(string formattedText, TradingSignal s, CancellationToken ct)
     {
-        _log.LogInformation("{AlertText}", msg.Signal.AlertText);
+        _log.LogInformation("[ALERT] {Symbol} score={Score:F1}\n{AlertText}",
+            s.Symbol, s.FinalScore, formattedText);
         return Task.CompletedTask;
     }
 }
