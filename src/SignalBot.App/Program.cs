@@ -12,6 +12,18 @@ try
 {
     var app = CompositionRoot.Build(args);
 
+    // Backup-on-start (05 §6). Whitelisted host wall-clock use for the stamp.
+    var configuration = app.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+    var dbCfg = app.Services.GetRequiredService<SignalBot.Core.Config.AppConfig>();
+    var dbPath = dbCfg.DatabasePath;
+    var backupDir = configuration["Backup:BackupDirectory"] is { Length: > 0 } bd
+        ? bd
+        : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath)) ?? "data", "backups");
+    var retention = int.TryParse(configuration["Backup:RetentionCount"], out var r) ? r : 7;
+    var backup = SignalBot.Journal.DbBackupService.BackupOnStart(dbPath, backupDir, retention, DateTime.UtcNow);
+    if (backup is not null)
+        Log.Information("DB backup created at {BackupPath}", backup);
+
     var migrationRunner = app.Services.GetRequiredService<IMigrationRunner>();
     await migrationRunner.RunAsync();
 
