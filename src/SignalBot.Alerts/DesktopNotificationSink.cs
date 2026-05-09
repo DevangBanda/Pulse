@@ -19,24 +19,11 @@ public sealed class DesktopNotificationSink : IAlertSink
     {
         try
         {
-            if (!OperatingSystem.IsWindows())
-            {
-                _log.Information("ALERT {SignalId} {Symbol} {Score}: {Title}",
-                    s.Id, s.Symbol, s.FinalScore, FirstLine(formattedText));
-                return Task.CompletedTask;
-            }
-
-            // Title = first line (e.g. "ES SHORT WATCH — 6425.00"); body = rest.
-            var title = FirstLine(formattedText);
-            var body = formattedText.Length > title.Length
-                ? formattedText[(title.Length)..].TrimStart('\r', '\n')
-                : "Manual confirmation required.";
-
 #if WINDOWS
-            WindowsToast.Show(title, body);
+            var title = $"{s.Symbol} {s.Direction} WATCH";
+            WindowsToast.Show(title, formattedText);
 #else
-            _log.Information("ALERT {SignalId} {Symbol} {Score}: {Title}",
-                s.Id, s.Symbol, s.FinalScore, title);
+            _log.Information("[Desktop sink — Windows only, skipped on this OS]");
 #endif
         }
         catch (Exception ex)
@@ -44,11 +31,5 @@ public sealed class DesktopNotificationSink : IAlertSink
             _log.Warning(ex, "DesktopNotificationSink failed for {SignalId}", s.Id);
         }
         return Task.CompletedTask;
-    }
-
-    private static string FirstLine(string text)
-    {
-        var nl = text.IndexOf('\n');
-        return nl < 0 ? text : text[..nl].TrimEnd('\r');
     }
 }
