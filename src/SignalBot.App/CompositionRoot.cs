@@ -41,6 +41,7 @@ public static partial class CompositionRoot
         app.MapControllers();
         app.MapLevelsApi();
         app.MapSignalsApi();
+        app.MapHealthApi();
 
         app.Map("/ws", async context =>
         {
@@ -101,6 +102,8 @@ public static partial class CompositionRoot
                 sp.GetRequiredService<SignalBot.Journal.Data.SqliteConnectionFactory>(),
                 sp.GetRequiredService<SignalBot.Core.Time.IClock>()));
         services.AddSingleton<SignalBot.Levels.LevelManager>();
+
+        services.AddSingleton<SignalBot.App.Web.MetricsRegistry>();
     }
 
     private static void ValidateConfig(WebApplication app)

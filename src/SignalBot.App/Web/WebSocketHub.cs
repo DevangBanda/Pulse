@@ -9,6 +9,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using SignalBot.App.Web.Dtos;
 using SignalBot.Core.Channels;
 
 namespace SignalBot.App.Web;
@@ -25,6 +26,7 @@ public sealed class WebSocketHub
 {
     private readonly ILogger<WebSocketHub> _log;
     private readonly ConcurrentDictionary<Guid, WebSocket> _clients = new();
+    private long _metricsSeq;
 
     private static readonly JsonSerializerOptions DtoOpts = new()
     {
@@ -98,6 +100,34 @@ public sealed class WebSocketHub
     public async Task BroadcastAsync(WsMessage msg)
     {
         var payload = Serialize(msg);
+        foreach (var (id, socket) in _clients)
+        {
+            if (socket.State != WebSocketState.Open)
+            {
+                _clients.TryRemove(id, out _);
+                continue;
+            }
+            try { await SendRawAsync(socket, payload, CancellationToken.None); }
+            catch (WebSocketException) { _clients.TryRemove(id, out _); }
+        }
+    }
+
+    /// <summary>
+    /// Broadcasts a metrics frame (08 §4) to all connected dashboard clients.
+    /// Called from the WS consumer hosted service timer (~1 s cadence); never on the hot path.
+    /// </summary>
+    public async Task BroadcastMetricsAsync(MetricsSnapshot snapshot)
+    {
+        var seq = Interlocked.Increment(ref _metricsSeq);
+        var dto = MetricsDto.From(snapshot);
+        var node = new JsonObject
+        {
+            ["type"] = "metrics",
+            ["seq"] = seq,
+            ["metrics"] = JsonSerializer.SerializeToNode(dto, DtoOpts),
+        };
+        var payload = node.ToJsonString();
+
         foreach (var (id, socket) in _clients)
         {
             if (socket.State != WebSocketState.Open)
