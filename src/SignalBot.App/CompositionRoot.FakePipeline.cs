@@ -183,7 +183,8 @@ public static partial class CompositionRoot
         services.AddHostedService(sp =>
             new WsConsumerHostedService(
                 sp.GetRequiredService<Channel<WsMessage>>().Reader,
-                sp.GetRequiredService<WebSocketHub>()));
+                sp.GetRequiredService<WebSocketHub>(),
+                sp.GetRequiredService<MetricsRegistry>()));
 
         services.AddHostedService(sp =>
             new AdapterHostedService(

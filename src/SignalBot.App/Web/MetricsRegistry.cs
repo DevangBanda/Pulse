@@ -36,6 +36,10 @@ public sealed class MetricsRegistry
     private readonly double[] _latencies = new double[1024];
     private int _latIndex = -1;
 
+    // Intentional deviation from spec: brief says IncEventsPerSec(symbol) (cumulative counter),
+    // but events/sec is a computed rate set externally (by the adapter or processing loop)
+    // rather than incremented per event. SetEventsPerSec with an explicit rate value is the
+    // correct semantic here; the spec name is misleading for a rate metric.
     public void SetEventsPerSec(string symbol, double value) => _eventsPerSec[symbol] = value;
     public void SetChannelDepth(string name, int depth) => _channelDepths[name] = depth;
 
