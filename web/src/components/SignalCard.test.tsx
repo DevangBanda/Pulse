@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { SignalCard } from "./SignalCard";
 import type { SignalDto } from "../lib/types";
 
-const signal: SignalDto = {
+const base: SignalDto = {
   id: "11111111-1111-1111-1111-111111111111",
   symbol: "ES",
   direction: "Short",
@@ -27,6 +27,7 @@ const signal: SignalDto = {
     maxFavorableMoveTicks: 2,
   },
 } as unknown as SignalDto;
+const signal = base;
 
 describe("SignalCard", () => {
   it("renders the mandatory disclaimer", () => {
@@ -48,6 +49,12 @@ describe("SignalCard", () => {
 
   it("applies a muted style in watch-lane mode", () => {
     render(<SignalCard signal={signal} muted />);
+    expect(screen.getByTestId("signal-card")).toHaveAttribute("data-muted", "true");
+  });
+
+  it("self-mutes when scoreBand is 'watch' even with no muted prop", () => {
+    const watchSignal = { ...base, finalScore: 6.0 }; // 6.0 < 6.5 → "watch"
+    render(<SignalCard signal={watchSignal} />);
     expect(screen.getByTestId("signal-card")).toHaveAttribute("data-muted", "true");
   });
 });

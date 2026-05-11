@@ -1,5 +1,5 @@
 import type { SignalDto } from "../lib/types";
-import { bandColor, formatAlertText } from "../lib/scoreBand";
+import { bandColor, formatAlertText, scoreBand } from "../lib/scoreBand";
 
 // Renders the canonical alert text (04 §7) incl. the trailing
 // "Manual confirmation required." and a score badge colored by band (08 §7).
@@ -11,6 +11,9 @@ interface Props {
 }
 
 export function SignalCard({ signal, muted = false }: Props) {
+  const band = scoreBand(signal.finalScore);
+  const selfMuted = band === "ignore" || band === "watch";
+  const isMuted = muted || selfMuted;
   const text = formatAlertText(signal);
   // The last line is always the mandatory disclaimer; render it distinctly.
   const lines = text.split("\n");
@@ -23,14 +26,14 @@ export function SignalCard({ signal, muted = false }: Props) {
   return (
     <div
       data-testid="signal-card"
-      data-muted={muted ? "true" : "false"}
+      data-muted={isMuted ? "true" : "false"}
       style={{
         border: "1px solid #e5e7eb",
         borderRadius: 8,
         padding: 12,
         marginBottom: 8,
-        opacity: muted ? 0.55 : 1,
-        background: muted ? "#f9fafb" : "#ffffff",
+        opacity: isMuted ? 0.55 : 1,
+        background: isMuted ? "#f9fafb" : "#ffffff",
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
