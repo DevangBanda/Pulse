@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Levels } from "./pages/Levels";
+import { Journal } from "./pages/Journal";
 
 function useHash() {
   const [hash, setHash] = useState(() => window.location.hash);
@@ -17,6 +18,8 @@ export default function App() {
   let page: React.ReactNode;
   if (hash === "#/levels") {
     page = <Levels />;
+  } else if (hash === "#/signals") {
+    page = <Journal />;
   } else {
     page = <p>Dashboard — V0 scaffold</p>;
   }
@@ -28,6 +31,8 @@ export default function App() {
         <a href="#/">Dashboard</a>
         {" | "}
         <a href="#/levels">Levels</a>
+        {" | "}
+        <a href="#/signals">Journal</a>
       </nav>
       {page}
     </div>

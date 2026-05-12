@@ -1,6 +1,24 @@
 import type {
-  LevelDto, OutcomeDto, SignalDetailDto, MetricsFrame, HealthFrame,
+  LevelDto, OutcomeDto, SignalDetailDto, MetricsFrame, HealthFrame, SignalDto,
 } from "./types";
+
+export interface SignalQuery {
+  symbol?: string;
+  from?: string;   // ISO
+  to?: string;     // ISO
+  minScore?: number;
+}
+
+export const querySignals = (q: SignalQuery) =>
+  fetch(`/api/signals?` + new URLSearchParams({
+    ...(q.symbol ? { symbol: q.symbol } : {}),
+    ...(q.from ? { from: q.from } : {}),
+    ...(q.to ? { to: q.to } : {}),
+    ...(q.minScore != null ? { minScore: String(q.minScore) } : {}),
+  })).then(async (r) => {
+    if (!r.ok) throw new ApiError(r.status, undefined);
+    return (await r.json()) as SignalDto[];
+  });
 
 const API = "/api";
 
