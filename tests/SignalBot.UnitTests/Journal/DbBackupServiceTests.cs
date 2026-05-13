@@ -25,7 +25,7 @@ public sealed class DbBackupServiceTests : IDisposable
 
         created.Should().NotBeNull();
         File.Exists(created!).Should().BeTrue();
-        File.ReadAllText(created).Should().Be("DBDATA");
+        File.ReadAllText(created!).Should().Be("DBDATA");
     }
 
     [Fact]
