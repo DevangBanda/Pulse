@@ -1,0 +1,29 @@
+[
+  { "type": "hello", "seq": 0, "serverTimeUtc": "2026-06-28T13:30:00Z", "symbols": ["ES", "NQ"] },
+  { "type": "health", "seq": 1, "symbol": "ES", "state": "Connected" },
+  { "type": "quote", "seq": 2, "symbol": "ES", "bid": 6424.75, "ask": 6425.0, "last": 6425.0, "feedTimeUtc": "2026-06-28T13:30:01Z" },
+  {
+    "type": "signal", "seq": 3,
+    "signal": {
+      "id": "11111111-1111-1111-1111-111111111111",
+      "symbol": "ES", "direction": "Short", "setupType": "SellersNotRewarded",
+      "levelPrice": 6425.0, "levelType": "CALL_WALL", "levelStrength": 9,
+      "levelId": "22222222-2222-2222-2222-222222222222",
+      "entryReference": 6425.0, "invalidation": 6427.5, "target1": 6420.0, "target2": null,
+      "absorptionScore": 8.0, "liquidityScore": 7.5, "marketContextScore": 5.0, "finalScore": 8.2,
+      "timestampUtc": "2026-06-28T13:30:02Z",
+      "features": { "distanceToLevelTicks": 4, "aggBuyVolume5s": 1850, "maxFavorableMoveTicks": 2 }
+    }
+  },
+  {
+    "type": "metrics", "seq": 4,
+    "metrics": {
+      "feedEventsPerSec": { "ES": 120.0, "NQ": 95.0 },
+      "channelDepths": { "input": 3, "journal": 0, "alert": 0, "ws": 1 },
+      "signalsEmittedTotal": { "ES:Short": 1 },
+      "signalsSuppressedTotal": { "cooldown": 2, "below_gate": 5 },
+      "processingLatencyP50Ms": 0.4, "processingLatencyP99Ms": 1.8,
+      "reconnectsTotal": 0, "alertDroppedTotal": 0, "wsDroppedTotal": 0, "inputOverloadTotal": 0
+    }
+  }
+]
