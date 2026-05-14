@@ -30,7 +30,6 @@ namespace SignalBot.IntegrationTests.Resilience;
 public sealed class FailureTestHarness
 {
     private readonly SignalEngine _engine;
-    private readonly List<TradingSignal> _emitted = new();
     private readonly Channel<JournalMsg> _journalChannel;
     private readonly Channel<AlertMessage> _alertChannel;
     private readonly Channel<WsMessage> _wsChannel;
@@ -52,6 +51,15 @@ public sealed class FailureTestHarness
     /// </summary>
     public int SuppressedCount => _engine.WatchCount;
 
+    /// <summary>
+    /// Optional override for the feed health state. When null, the feed is always
+    /// <see cref="FeedHealthState.Connected"/>. Set before calling <see cref="Build"/>
+    /// or assign to an instance if the harness is constructed via the factory.
+    /// Tasks that need to simulate disconnection set this to a lambda returning
+    /// <see cref="FeedHealthState.Disconnected"/>.
+    /// </summary>
+    public Func<FeedHealthState>? HealthProvider { get; set; }
+
     private FailureTestHarness(SignalEngine engine, EventDrivenClock clock,
         Channel<JournalMsg> journalChannel,
         Channel<AlertMessage> alertChannel,
@@ -62,19 +70,17 @@ public sealed class FailureTestHarness
         _journalChannel = journalChannel;
         _alertChannel = alertChannel;
         _wsChannel = wsChannel;
-        _ = _emitted; // suppress unused-field warning; EmittedSignals delegates to engine
     }
 
     /// <summary>
     /// Build a fully wired harness. Accepts optional levels and an optional config
     /// override. When <paramref name="config"/> is null, <see cref="TestConfig.Default"/>
-    /// is used. When <paramref name="healthProvider"/> is null, the feed is always
+    /// is used. When <see cref="HealthProvider"/> is null, the feed is always
     /// <see cref="FeedHealthState.Connected"/>.
     /// </summary>
     public static FailureTestHarness Build(
         IReadOnlyList<OptionsLevel> levels,
-        SignalEngineConfig? config = null,
-        Func<FeedHealthState>? healthProvider = null)
+        SignalEngineConfig? config = null)
     {
         var cfg = config ?? TestConfig.Default();
         var clock = new EventDrivenClock();
@@ -97,7 +103,13 @@ public sealed class FailureTestHarness
         var alerts  = Channel.CreateUnbounded<AlertMessage>();
         var ws      = Channel.CreateUnbounded<WsMessage>();
 
-        Func<FeedHealthState> health = healthProvider ?? (() => FeedHealthState.Connected);
+        // Use a holder array (single-element) so we can wire the closure to read
+        // from the harness instance after it is constructed, breaking the cycle:
+        // engine ctor needs a Func<FeedHealthState>; harness ctor needs the engine.
+        FailureTestHarness[] holder = new FailureTestHarness[1];
+
+        Func<FeedHealthState> health = () =>
+            holder[0]?.HealthProvider?.Invoke() ?? FeedHealthState.Connected;
 
         var engine = new SignalEngine(
             clock:           clock,
@@ -118,7 +130,8 @@ public sealed class FailureTestHarness
             ws:              ws.Writer,
             healthProvider:  health);
 
-        return new FailureTestHarness(engine, clock, journal, alerts, ws);
+        holder[0] = new FailureTestHarness(engine, clock, journal, alerts, ws);
+        return holder[0];
     }
 
     /// <summary>
@@ -137,6 +150,65 @@ public sealed class FailureTestHarness
     private sealed class NullSnapshotRepository : ISnapshotRepository
     {
         public Task InsertAsync(MarketSnapshot snapshot, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    // ─── Self-tests ───────────────────────────────────────────────────────────
+
+    public sealed class SelfTests
+    {
+        [Fact]
+        public void Build_then_feed_empty_stream_emits_no_signals()
+        {
+            var harness = FailureTestHarness.Build(levels: Array.Empty<OptionsLevel>());
+
+            harness.Feed(Array.Empty<MarketDataEvent>());
+
+            harness.EmittedSignals.Should().BeEmpty();
+            harness.SuppressedCount.Should().Be(0);
+        }
+
+        [Fact]
+        public void Build_with_default_config_does_not_throw()
+        {
+            var act = () => FailureTestHarness.Build(
+                levels: new[] { Make.Level() },
+                config: TestConfig.Default());
+
+            act.Should().NotThrow();
+        }
+
+        [Fact]
+        public void Feed_single_snapshot_does_not_emit_signal()
+        {
+            var harness = FailureTestHarness.Build(levels: new[] { Make.Level() });
+
+            harness.Feed(new[] { Make.Snapshot() });
+
+            harness.EmittedSignals.Should().BeEmpty("a lone snapshot cannot trigger absorption");
+        }
+
+        [Fact]
+        public void Clock_advances_with_fed_events()
+        {
+            var harness = FailureTestHarness.Build(levels: Array.Empty<OptionsLevel>());
+            var t1 = Make.Base0.AddSeconds(5);
+
+            harness.Feed(new[] { Make.Trade(t: t1) });
+
+            harness.Clock.UtcNow.Should().Be(t1);
+        }
+
+        [Fact]
+        public void Make_Level_defaults_are_valid()
+        {
+            var level = Make.Level();
+
+            level.TradeSymbol.Should().Be("ES");
+            level.LevelPrice.Should().Be(6000m);
+            level.Strength.Should().Be(9);
+            level.Bias.Should().Be(LevelBias.Resistance);
+            level.ValidUntilUtc.Should().BeNull("default level has no expiry");
+        }
     }
 }
 
@@ -289,61 +361,3 @@ public static class Make
     }
 }
 
-// ─── Self-tests ───────────────────────────────────────────────────────────────
-
-public sealed partial class FailureTestHarnessSelfTests
-{
-    [Fact]
-    public void Build_then_feed_empty_stream_emits_no_signals()
-    {
-        var harness = FailureTestHarness.Build(levels: Array.Empty<OptionsLevel>());
-
-        harness.Feed(Array.Empty<MarketDataEvent>());
-
-        harness.EmittedSignals.Should().BeEmpty();
-        harness.SuppressedCount.Should().Be(0);
-    }
-
-    [Fact]
-    public void Build_with_default_config_does_not_throw()
-    {
-        var act = () => FailureTestHarness.Build(
-            levels: new[] { Make.Level() },
-            config: TestConfig.Default());
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
-    public void Feed_single_snapshot_does_not_emit_signal()
-    {
-        var harness = FailureTestHarness.Build(levels: new[] { Make.Level() });
-
-        harness.Feed(new[] { Make.Snapshot() });
-
-        harness.EmittedSignals.Should().BeEmpty("a lone snapshot cannot trigger absorption");
-    }
-
-    [Fact]
-    public void Clock_advances_with_fed_events()
-    {
-        var harness = FailureTestHarness.Build(levels: Array.Empty<OptionsLevel>());
-        var t1 = Make.Base0.AddSeconds(5);
-
-        harness.Feed(new[] { Make.Trade(t: t1) });
-
-        harness.Clock.UtcNow.Should().Be(t1);
-    }
-
-    [Fact]
-    public void Make_Level_defaults_are_valid()
-    {
-        var level = Make.Level();
-
-        level.TradeSymbol.Should().Be("ES");
-        level.LevelPrice.Should().Be(6000m);
-        level.Strength.Should().Be(9);
-        level.Bias.Should().Be(LevelBias.Resistance);
-        level.ValidUntilUtc.Should().BeNull("default level has no expiry");
-    }
-}
