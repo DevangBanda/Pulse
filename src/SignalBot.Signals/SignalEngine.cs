@@ -62,6 +62,15 @@ public sealed class SignalEngine
     private int _watchCount;
     private readonly List<TradingSignal> _emittedForTest = new();
 
+    /// <summary>
+    /// Last health state received via a <see cref="FeedStatusEvent"/> on the hot
+    /// path. When non-null, overrides <see cref="_healthProvider"/> so that the
+    /// engine's own event stream drives the health gate without needing an external
+    /// closure update. Null until the first status event arrives, at which point the
+    /// provider fallback (<see cref="_healthProvider"/>) is still used.
+    /// </summary>
+    private FeedHealthState? _trackedFeedHealth;
+
     public SignalEngine(
         IClock clock,
         OrderBook book,
@@ -118,6 +127,15 @@ public sealed class SignalEngine
         if (!_config.Instruments.TryGetValue(ev.Symbol, out var inst))
             return;
 
+        // Track feed health transitions so the HealthGate reflects status events
+        // arriving on the hot path (06 §2 fail-safe matrix).
+        if (ev is FeedStatusEvent fse)
+        {
+            _trackedFeedHealth = fse.State;
+            // A status event carries no price/book data, so skip the signal pipeline.
+            return;
+        }
+
         // Keep the book current so proximity/health/snapshots use live depth.
         switch (ev)
         {
@@ -168,7 +186,10 @@ public sealed class SignalEngine
             return;
 
         // Health gate: feed Connected + spread sane.
-        if (!_healthGate.CanEmit(_healthProvider(), _book.SpreadTicks, MaxSpreadTicks))
+        // Prefer the state tracked from FeedStatusEvent (hot-path events);
+        // fall back to the injected provider (used by live adapter + harness overrides).
+        FeedHealthState currentHealth = _trackedFeedHealth ?? _healthProvider();
+        if (!_healthGate.CanEmit(currentHealth, _book.SpreadTicks, MaxSpreadTicks))
             return;
 
         var (entry, invalidation, t1, t2) = _references.Compute(
