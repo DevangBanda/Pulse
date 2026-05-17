@@ -17,6 +17,21 @@ Each entry should be short: the type of mistake, where it tends to happen, and h
 
 <!-- Add new entries below this line, newest first. -->
 
+### 2026-06-28 — Rolling trade windows not cleared on SnapshotEvent (phantom signal across restart gap)
+- **Type:** stateful window leak, reconnect correctness
+- **What went wrong:** `AbsorptionEngine` holds shared `_w5`/`_w30` rolling windows whose only expiry path is inside `Add(TradeEvent)`. A `SnapshotEvent` (book rebuild after reconnect) applied the book but left the windows intact. With a gap shorter than the window duration, pre-gap trades remained in `_w5` and combined with post-reconnect trades — producing a phantom signal that crossed the absorption threshold even though neither half was sufficient alone.
+- **How to avoid:** Any shared mutable window must be explicitly cleared when the source of truth resets. A `SnapshotEvent` always means "book rebuilt from scratch" — all derivative state (rolling windows, displacement tracker reference, baseline resting size) must be discarded at that point. Add a `Clear()` method to stateful windows and call it in the snapshot case.
+
+### 2026-06-28 — Single shared OrderBook/AbsorptionEngine across multiple symbols
+- **Type:** abstraction leak, latent multi-symbol correctness bug
+- **What went wrong:** `SignalEngine` holds one `OrderBook` and one `AbsorptionEngine` singleton, but `OnEvent` applies every symbol's events to them. With ES+NQ both configured (the App registers all instruments), an NQ depth update mutates the same book the ES health-gate/spread check and `BuildSnapshotJson` read. Benign only because the default config is ES-only.
+- **How to avoid:** Per-symbol engine state (book, rolling windows, BBO) must be keyed by symbol — exactly as the DTC adapter already keys `_depthBySymbolId`. Mirror that pattern in the engine before enabling a second symbol.
+
+### 2026-06-28 — Defined health state that no code path can ever produce
+- **Type:** dead code, observability gap
+- **What went wrong:** `FeedHealthTracker.CheckStaleness()` (the `Stale` transition + "suppress signals" per spec) is never invoked — no timer, no per-frame call. Trades and depth updates also never call `OnData`, so only BBO quotes drive health. The documented staleness suppression silently cannot fire.
+- **How to avoid:** Every state in a state machine needs a producing call site AND a test that reaches it through the real driver (not just a direct unit call on the method). If a transition method has no caller, it is unimplemented, not done.
+
 ### 2026-06-28 — Stub and real engine diverge on level type handling
 - **Type:** abstraction divergence, silent dead feature
 - **What went wrong:** `AbsorptionEngineStub` mapped `Magnet` bias to both Buyers/Sellers setups. The real `AbsorptionEngine` only fires on `Resistance`/`Support` biases, silently dropping Magnet signals when the stub is replaced.
