@@ -40,6 +40,18 @@ public sealed class RollingTradeWindow
         }
     }
 
+    /// <summary>
+    /// Discard all queued trades and reset volume accumulators. Called when a
+    /// <see cref="SnapshotEvent"/> signals a book rebuild (e.g. Sierra Chart restart)
+    /// so pre-gap aggression cannot be stitched together with post-reconnect data.
+    /// </summary>
+    public void Clear()
+    {
+        _trades.Clear();
+        _aggBuyVol = 0;
+        _aggSellVol = 0;
+    }
+
     public long AggBuyVolume => _aggBuyVol;
     public long AggSellVolume => _aggSellVol;
     public int Count => _trades.Count;

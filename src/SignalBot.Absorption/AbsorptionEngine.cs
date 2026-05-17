@@ -104,7 +104,16 @@ public class AbsorptionEngine
         switch (ev)
         {
             case SnapshotEvent s:
+                // A snapshot signals a book rebuild (e.g. Sierra Chart restart after a gap).
+                // Clear rolling windows and invalidate the current reference so pre-gap
+                // aggression cannot be stitched with post-reconnect data (01 §3.4, 09 §4.6).
                 _book.ApplySnapshot(s);
+                _w5.Clear();
+                _w30.Clear();
+                _referenced = false;
+                _baselineRestingSize = 0;
+                _lastWindowAggIntoSide = 0;
+                _cumulativeRefilled = 0;
                 break;
             case Level2Event l2:
                 _book.Apply(l2);
