@@ -1,0 +1,145 @@
+name: ci
+
+on:
+  push:
+    branches: [ master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ master ]
+
+jobs:
+  backend:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore SignalBot.sln
+
+      # 1) build — warnings-as-errors (Directory.Build.props) + banned-symbols analyzer
+      - name: Build (analyzer + warnings-as-errors)
+        run: dotnet build SignalBot.sln -c Release --no-restore
+
+      # 2) unit tests
+      - name: Unit tests
+        run: dotnet test tests/SignalBot.UnitTests -c Release --no-build --logger "trx;LogFileName=unit.trx"
+
+      # 3) property tests
+      - name: Property tests
+        run: dotnet test tests/SignalBot.PropertyTests -c Release --no-build --logger "trx;LogFileName=property.trx"
+
+      # 4) analyzer tests (banned-symbol enforcement, build-time rule coverage)
+      - name: Analyzer tests
+        run: dotnet test tests/SignalBot.AnalyzerTests -c Release --no-build --logger "trx;LogFileName=analyzer.trx"
+
+      # 5) integration tests — excludes gate categories run separately below
+      - name: Integration tests
+        run: >-
+          dotnet test tests/SignalBot.IntegrationTests -c Release --no-build
+          --filter "FullyQualifiedName!~Golden&FullyQualifiedName!~Determinism&FullyQualifiedName!~Causality&FullyQualifiedName!~Safety"
+          --logger "trx;LogFileName=integration.trx"
+
+      # 6) golden replay (07 §5 / 09 §4.1)
+      - name: Golden replay tests
+        run: dotnet test tests/SignalBot.GoldenTests -c Release --no-build --logger "trx;LogFileName=golden.trx"
+
+      # 7) determinism (07 §6 / 09 §4.2) — byte-identical re-run within same process
+      - name: Determinism tests
+        run: >-
+          dotnet test tests/SignalBot.GoldenTests -c Release --no-build
+          --filter "FullyQualifiedName~Determinism"
+          --logger "trx;LogFileName=determinism.trx"
+
+      # 8) causality (07 §7 / 09 §4.3)
+      - name: Causality tests
+        run: >-
+          dotnet test tests/SignalBot.IntegrationTests -c Release --no-build
+          --filter "FullyQualifiedName~Causality"
+          --logger "trx;LogFileName=causality.trx"
+
+  # Safety gate is a separate named job so it appears as its own status check
+  # in GitHub pull request UI — covers DependencyRuleTests + RouteTableTests.
+  safety:
+    needs: backend
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore SignalBot.sln
+
+      - name: Safety + dependency tests
+        run: >-
+          dotnet test tests/SignalBot.IntegrationTests -c Release --no-restore
+          --filter "FullyQualifiedName~Safety"
+          --logger "trx;LogFileName=safety.trx"
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install (clean)
+        run: npm ci
+
+      - name: Type-check
+        run: npm run type-check
+
+      - name: Build
+        run: npm run build
+
+      - name: Component tests
+        run: npx vitest run
+
+  artifact:
+    # Produce the single-file release only on a version tag, after all gates pass.
+    needs: [ backend, safety, frontend ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build release (dashboard → wwwroot → single-file publish)
+        shell: bash
+        run: bash build/publish.sh
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SignalBot-${{ github.ref_name }}-win-x64
+          path: |
+            artifacts/publish/SignalBot.App.exe
+            artifacts/publish/config/**
+            artifacts/publish/data/**
