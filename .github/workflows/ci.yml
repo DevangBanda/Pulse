@@ -78,6 +78,8 @@ jobs:
       - name: Restore
         run: dotnet restore SignalBot.sln
 
+      # --no-restore (packages are cached by dotnet/setup-dotnet) but NOT --no-build
+      # because GitHub Actions jobs don't share build artifacts across jobs
       - name: Safety + dependency tests
         run: >-
           dotnet test tests/SignalBot.IntegrationTests -c Release --no-restore
