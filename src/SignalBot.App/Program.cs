@@ -35,6 +35,13 @@ try
     var levels = app.Services.GetRequiredService<ManualJsonLevelProvider>();
     await levels.LoadAsync(CancellationToken.None);
 
+    StartupBanner.Log(Log.Logger, new[]
+    {
+        Path.Combine(AppContext.BaseDirectory, "appsettings.json"),
+        Path.Combine(AppContext.BaseDirectory, "config", "signal-thresholds.json"),
+        Path.Combine(AppContext.BaseDirectory, "config", "instruments.json"),
+        Path.Combine(AppContext.BaseDirectory, "config", "manual-levels.json"),
+    });
     Log.Information("GEX-L2 Signal Bot starting");
     await app.RunAsync();
 }

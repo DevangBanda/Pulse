@@ -1,7 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <EnforceBannedSymbols>false</EnforceBannedSymbols>
+    <Version>0.7.0</Version>
+    <AssemblyInformationalVersion>0.7.0</AssemblyInformationalVersion>
+    <!-- Publish flags; also accepted as -p overrides from CI/publish scripts -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Serilog.AspNetCore" Version="8.0.2" />
