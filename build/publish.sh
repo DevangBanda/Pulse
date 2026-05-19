@@ -10,6 +10,14 @@ VERSION="${VERSION:-0.7.0}"            # CI passes the tag (e.g. v0.7 → 0.7) v
 
 echo "==> Publishing single-file self-contained win-x64 host"
 rm -rf "$OUT"
+
+# Build React dashboard into wwwroot
+pushd web
+npm ci --prefer-offline
+npm run build
+popd
+cp -r web/dist/* src/SignalBot.App/wwwroot/ 2>/dev/null || true
+
 dotnet publish src/SignalBot.App -c Release -r win-x64 \
   --self-contained true \
   -p:PublishSingleFile=true \

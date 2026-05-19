@@ -36,5 +36,6 @@ public static class StartupBanner
         // Whitelisted wall-clock read: startup diagnostics only.
         log.Information("Starting SignalBot v{Version} configHash={ConfigHash} at {StartedUtc:o}",
             Version, ComputeConfigHash(configFilePaths), DateTime.UtcNow);
+        log.Information("Advisory only. Manual confirmation required before acting on any signal.");
     }
 }

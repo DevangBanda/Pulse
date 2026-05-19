@@ -8,6 +8,16 @@ $version = if ($env:VERSION) { $env:VERSION } else { '0.7.0' }
 
 Write-Host '==> Publishing single-file self-contained win-x64 host'
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+
+# Build React dashboard into wwwroot
+Push-Location web
+npm ci --prefer-offline
+npm run build
+Pop-Location
+if (Test-Path "web/dist") {
+    Copy-Item -Recurse -Force web/dist/* src/SignalBot.App/wwwroot/
+}
+
 dotnet publish src/SignalBot.App -c Release -r win-x64 `
   --self-contained true `
   -p:PublishSingleFile=true `
