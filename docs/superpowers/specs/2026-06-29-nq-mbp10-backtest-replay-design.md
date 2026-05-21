@@ -22,7 +22,7 @@ This design is the V1 "research platform → replay" slice. **Replay parity is m
 
 - **Levels:** user provides **real** NQ GEX/options levels for 2026-06-22/23 (price + type). Without levels near price the engine emits nothing.
 - **Run mode:** standalone console replay runner (no web). Fast, scriptable, ideal for iteration.
-- **Output:** per-signal rows **with auto-computed outcomes** (via `OutcomeTracker`) + a session summary.
+- **Output:** per-signal rows **with auto-computed outcomes** + a session summary. (Outcomes are computed by a new `OutcomeEvaluator` in the runner from the post-signal trade path — the engine's `OutcomeTracker` only stores book snapshots, not MFE/MAE/target hits.)
 
 ## 3. Pipeline
 
@@ -84,7 +84,8 @@ New console project reusing the real engine wiring (same `SignalEngine`, `OrderB
 - seeds `EventDrivenClock` to the session's first event time and loads NQ levels with `ValidFromUtc ≤ session start` (avoids the live app's "advance clock to now" startup hack, which would make historical events look stale);
 - **streams** the fixture line-by-line (`File.ReadLines`) rather than loading all into memory — a session is millions of events; book + rolling windows are bounded;
 - drives every event through `ProcessingLoop` → `SignalEngine`;
-- captures emitted signals from `SignalEngine.EmittedForTest`, and reuses `OutcomeTracker` with in-memory capturing `ISnapshotRepository`/`IOutcomeRepository` to record computed outcomes (MFE/MAE, target1/2/invalidation hit). Exact outcome surface confirmed against `OutcomeTracker` during planning.
+- captures emitted signals from `SignalEngine.EmittedForTest`;
+- runs a new **`OutcomeEvaluator`** that, for each emitted signal, walks the subsequent trade prices over a horizon (default 5 min event-time) and computes MFE/MAE in ticks and whether Target1/Target2/Invalidation hit first (using the signal's `EntryReference`/`Target1`/`Target2`/`Invalidation`/`Direction`). The engine's `OutcomeTracker` (book snapshots only) is **not** used for this.
 - adds an **NQ `InstrumentConfig`** (TickSize 0.25, MaxDistanceTicks configurable; the engine already defines NQ absorption thresholds: min aggressive volume 200, large-trade 25).
 
 **Args:** `--fixture <path> --levels <path> --symbol NQ --out <dir>` (+ optional threshold overrides for tuning).
