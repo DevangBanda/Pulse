@@ -25,6 +25,18 @@ public static class SessionFixtureReader
     public static IReadOnlyList<MarketDataEvent> ReadFile(string path)
         => ReadLines(File.ReadLines(path));
 
+    /// <summary>Lazily stream events (one per line) without buffering the whole file.</summary>
+    public static IEnumerable<MarketDataEvent> StreamFile(string path)
+    {
+        foreach (var raw in File.ReadLines(path))
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+                continue;
+            using var doc = JsonDocument.Parse(raw);
+            yield return MapLine(doc.RootElement);
+        }
+    }
+
     public static IReadOnlyList<MarketDataEvent> ReadLines(IEnumerable<string> lines)
     {
         var result = new List<MarketDataEvent>();
@@ -55,7 +67,21 @@ public static class SessionFixtureReader
                 e.GetProperty("price").GetDecimal(), e.GetProperty("size").GetInt32(),
                 Enum.Parse<AggressorSide>(e.GetProperty("aggressor").GetString() ?? "Unknown"),
                 e.GetProperty("bestBid").GetDecimal(), e.GetProperty("bestAsk").GetDecimal()),
+            "snapshot" => new SnapshotEvent(symbol, feed, recv, seq,
+                ReadLevels(e, "bids"), ReadLevels(e, "asks")),
+            "level2" => new Level2Event(symbol, feed, recv, seq,
+                Enum.Parse<DepthSide>(e.GetProperty("side").GetString() ?? "Bid"),
+                e.GetProperty("price").GetDecimal(), e.GetProperty("size").GetInt32(),
+                Enum.Parse<DepthAction>(e.GetProperty("action").GetString() ?? "Update")),
             _ => throw new FormatException($"Unknown fixture event kind '{kind}'."),
         };
+    }
+
+    private static IReadOnlyList<DepthLevel> ReadLevels(JsonElement e, string prop)
+    {
+        var list = new List<DepthLevel>();
+        foreach (var lvl in e.GetProperty(prop).EnumerateArray())
+            list.Add(new DepthLevel(lvl.GetProperty("price").GetDecimal(), lvl.GetProperty("size").GetInt32()));
+        return list;
     }
 }
