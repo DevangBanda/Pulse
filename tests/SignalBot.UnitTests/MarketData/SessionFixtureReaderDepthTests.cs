@@ -38,7 +38,7 @@ public class SessionFixtureReaderDepthTests
     }
 
     [Fact]
-    public void StreamFile_IsLazyAndOrdered()
+    public void StreamFile_ReturnsEventsInOrder()
     {
         var path = System.IO.Path.GetTempFileName();
         System.IO.File.WriteAllLines(path, new[]
@@ -49,5 +49,35 @@ public class SessionFixtureReaderDepthTests
         var evs = SessionFixtureReader.StreamFile(path).ToList();
         evs.Select(e => e.Sequence).Should().Equal(1, 2);
         evs[1].Should().BeOfType<TradeEvent>();
+    }
+
+    [Fact]
+    public void StreamFile_IsLazy_DoesNotParseBeyondConsumed()
+    {
+        // Arrange: first line is a valid snapshot; second line is malformed JSON.
+        // An eager reader would parse both lines immediately and throw on the second.
+        // A lazy reader (yield-based) only parses lines as they are consumed, so
+        // calling .First() should return the first event without ever touching line 2.
+        var path = System.IO.Path.GetTempFileName();
+        try
+        {
+            System.IO.File.WriteAllLines(path, new[]
+            {
+                """{"kind":"snapshot","symbol":"NQ","feedTimeUtc":"2026-06-22T13:30:00Z","recvTimeUtc":"2026-06-22T13:30:00Z","sequence":1,"bids":[],"asks":[]}""",
+                "not-json",
+            });
+
+            // Act & Assert: must not throw — laziness means line 2 is never parsed.
+            var act = () => SessionFixtureReader.StreamFile(path).First();
+            act.Should().NotThrow();
+
+            var first = SessionFixtureReader.StreamFile(path).First();
+            first.Should().BeOfType<SnapshotEvent>();
+            first.Sequence.Should().Be(1);
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
     }
 }
