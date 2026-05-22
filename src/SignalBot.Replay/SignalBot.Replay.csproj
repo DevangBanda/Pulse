@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SignalBot.Core\SignalBot.Core.csproj" />
+    <ProjectReference Include="..\SignalBot.MarketData\SignalBot.MarketData.csproj" />
+    <ProjectReference Include="..\SignalBot.Absorption\SignalBot.Absorption.csproj" />
+    <ProjectReference Include="..\SignalBot.Signals\SignalBot.Signals.csproj" />
+    <ProjectReference Include="..\SignalBot.Levels\SignalBot.Levels.csproj" />
+    <ProjectReference Include="..\SignalBot.Journal\SignalBot.Journal.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
+  </ItemGroup>
+</Project>
