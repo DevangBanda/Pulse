@@ -43,6 +43,7 @@ public class OutcomeEvaluatorTests
         var o = new OutcomeEvaluator().Evaluate(ShortSignal(), trades, 0.25m, TimeSpan.FromMinutes(5));
         o.Result.Should().Be("INVALIDATION");
         o.MaeTicks.Should().Be(8);   // (21002 - 21000)/0.25
+        o.MfeTicks.Should().Be(0);
     }
 
     [Fact]
@@ -54,5 +55,36 @@ public class OutcomeEvaluatorTests
         };
         var o = new OutcomeEvaluator().Evaluate(ShortSignal(), trades, 0.25m, TimeSpan.FromMinutes(5));
         o.Result.Should().Be("TIMEOUT");
+    }
+
+    [Fact]
+    public void Long_HitsTarget1_BeforeInvalidation()
+    {
+        var signal = new TradingSignal
+        {
+            Id = Guid.NewGuid(), Symbol = "NQ", Direction = SignalDirection.Long,
+            EntryReference = 21000.00m, Invalidation = 20998.00m,   // 8 ticks below
+            Target1 = 21002.00m, Target2 = 21004.00m,               // 8 / 16 ticks above
+            TimestampUtc = new DateTime(2026, 6, 22, 14, 0, 0, DateTimeKind.Utc),
+        };
+        var trades = new List<(DateTime, decimal)>
+        {
+            (new DateTime(2026,6,22,14,0,1,DateTimeKind.Utc), 21001.00m), // 4 ticks MFE
+            (new DateTime(2026,6,22,14,0,2,DateTimeKind.Utc), 21002.00m), // target1
+        };
+        var o = new OutcomeEvaluator().Evaluate(signal, trades, 0.25m, TimeSpan.FromMinutes(5));
+        o.Result.Should().Be("TARGET1");
+        o.MfeTicks.Should().Be(8);   // (21002 - 21000)/0.25
+        o.SecondsToResult.Should().Be(2);
+    }
+
+    [Fact]
+    public void Timeout_WhenNoTrades()
+    {
+        var o = new OutcomeEvaluator().Evaluate(ShortSignal(), new List<(DateTime, decimal)>(), 0.25m, TimeSpan.FromMinutes(5));
+        o.Result.Should().Be("TIMEOUT");
+        o.MfeTicks.Should().Be(0);
+        o.MaeTicks.Should().Be(0);
+        o.SecondsToResult.Should().BeNull();
     }
 }

@@ -30,8 +30,8 @@ public sealed class OutcomeEvaluator
 
             decimal favorable = isShort ? entry - price : price - entry;
             decimal adverse   = isShort ? price - entry : entry - price;
-            int favTicks = (int)(favorable / tickSize);
-            int advTicks = (int)(adverse / tickSize);
+            int favTicks = Math.Max(0, (int)(favorable / tickSize));
+            int advTicks = Math.Max(0, (int)(adverse / tickSize));
             if (favTicks > mfe) mfe = favTicks;
             if (advTicks > mae) mae = advTicks;
 
