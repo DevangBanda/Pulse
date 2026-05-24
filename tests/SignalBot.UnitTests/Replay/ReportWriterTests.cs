@@ -34,8 +34,14 @@ public class ReportWriterTests
         ReportWriter.WriteCsv(new ReplayResult(new[] { Row() }), path);
         var lines = File.ReadAllLines(path);
         lines[0].Should().Contain("finalScore").And.Contain("result").And.Contain("mfeTicks");
+        // Pin feature columns present in the header
+        lines[0].Should().Contain("feat_DistanceToLevelTicks").And.Contain("feat_RewardFailureRatio");
         lines.Should().HaveCount(2);
         lines[1].Should().Contain("TARGET1");
+        // Pin InvariantCulture formatting for key numeric fields
+        lines[1].Should().Contain("8.9").And.Contain("21050").And.Contain("TARGET1");
+        // Column count must match header — a locale regression (decimal comma) would add spurious columns
+        lines[1].Split(',').Length.Should().Be(lines[0].Split(',').Length);
     }
 
     [Fact]
@@ -45,5 +51,9 @@ public class ReportWriterTests
         ReportWriter.WriteSummary(new ReplayResult(new[] { Row() }), path);
         var json = File.ReadAllText(path);
         json.Should().Contain("\"totalSignals\": 1").And.Contain("TARGET1");
+        // System.Text.Json serializes whole-valued doubles without a decimal point (1.0 → 1, 8.0 → 8)
+        json.Should().Contain("\"winRate\": 1")
+            .And.Contain("\"avgMfeTicks\": 8")
+            .And.Contain("\"avgMaeTicks\": 2");
     }
 }
