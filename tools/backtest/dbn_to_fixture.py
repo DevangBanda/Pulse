@@ -55,11 +55,43 @@ def _aggressor(side_char):
 
 
 def pick_front_month(store, symbol_filter):
-    """Pass 1: instrument_id with the most trade volume = front month."""
+    """Pass 1: instrument_id with the most trade volume = front month.
+
+    If a symbology mapping is available, only count instruments whose raw symbol
+    starts with `symbol_filter` (e.g. "NQ" matches "NQU6", "NQU2026"). Falls back
+    to counting all instruments when the mapping is unavailable or yields no matches.
+    """
+    # Build a set of instrument_ids whose mapped raw symbol starts with symbol_filter.
+    filtered_ids = None
+    if symbol_filter:
+        try:
+            sym_map = store.symbology_map  # {instrument_id: raw_symbol_str}
+            if sym_map:
+                filtered_ids = {
+                    iid for iid, raw in sym_map.items()
+                    if isinstance(raw, str) and raw.startswith(symbol_filter)
+                }
+                if not filtered_ids:
+                    print(
+                        f"symbol filter '{symbol_filter}' not applied "
+                        "(no symbology match); picking across all instruments",
+                        file=sys.stderr,
+                    )
+                    filtered_ids = None
+        except Exception:
+            print(
+                f"symbol filter '{symbol_filter}' not applied "
+                "(no symbology match); picking across all instruments",
+                file=sys.stderr,
+            )
+            filtered_ids = None
+
     vol = {}
     for rec in store:
         if getattr(rec, "action", "") == "T":
             iid = rec.instrument_id
+            if filtered_ids is not None and iid not in filtered_ids:
+                continue
             vol[iid] = vol.get(iid, 0) + int(rec.size)
     if not vol:
         raise SystemExit("No trade records found to pick a front month.")
@@ -90,7 +122,7 @@ def convert(in_path, out_path, symbol, instrument_id, start_ns, end_ns):
             ts = rec.ts_event
             if start_ns and ts < start_ns:
                 continue
-            if end_ns and ts > end_ns:
+            if end_ns and ts >= end_ns:
                 break
 
             action = getattr(rec, "action", "")
@@ -115,6 +147,10 @@ def convert(in_path, out_path, symbol, instrument_id, start_ns, end_ns):
                     written += 1
 
             if action == "T":
+                # MBP-10 trade records carry the resulting top-10 book in levels[],
+                # so a trade record legitimately produces BOTH book-diff events (emitted
+                # above) AND this trade event. Emission order is intentional: book diffs
+                # first, then the trade, sharing the same feedTimeUtc/recvTimeUtc.
                 seq += 1
                 bid = max(curr["Bid"]) if curr["Bid"] else 0.0
                 ask = min(curr["Ask"]) if curr["Ask"] else 0.0
