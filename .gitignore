@@ -9,3 +9,11 @@ logs/
 *.user
 .vs/
 TestResults/
+
+# Backtest replay — large generated/external artifacts (not source)
+/fixtures/
+/reports/
+/backtestdata/
+config/nq-levels.smoke*.json
+tools/backtest/__pycache__/
+tools/backtest/.pytest_cache/
