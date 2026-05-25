@@ -14,6 +14,6 @@ TestResults/
 /fixtures/
 /reports/
 /backtestdata/
-config/nq-levels.smoke*.json
+config/nq-levels*smoke*.json
 tools/backtest/__pycache__/
 tools/backtest/.pytest_cache/
