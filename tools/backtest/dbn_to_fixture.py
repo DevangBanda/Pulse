@@ -25,6 +25,9 @@ def diff_book(prev, curr):
                 events.append(_l2(side, "Update", price, size))
         for price in p:
             if price not in c:
+                # MBP-10 is a rolling top-10 snapshot, so a Delete may fire when a price
+                # scrolls out of the top-10 window even if it still exists deeper in the book
+                # — this is expected given the data source, not a data error.
                 events.append(_l2(side, "Delete", price, 0))
     return events
 
@@ -163,6 +166,8 @@ def convert(in_path, out_path, symbol, instrument_id, start_ns, end_ns):
 
             prev_book = curr
 
+    if written == 0:
+        print("WARNING: wrote 0 events — check --instrument-id and that --start/--end overlap the data window", file=sys.stderr)
     print(f"wrote {written} events to {out_path}", file=sys.stderr)
 
 

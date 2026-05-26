@@ -13,6 +13,8 @@ public static class ReportWriter
 {
     private static readonly FeatureKey[] FeatureCols = Enum.GetValues<FeatureKey>();
 
+    // Precondition: all CSV fields are enum/numeric/controlled strings (no commas, quotes, or
+    // newlines), so RFC-4180 escaping is intentionally omitted; revisit if a free-text column is added.
     public static void WriteCsv(ReplayResult result, string path)
     {
         var sb = new StringBuilder();

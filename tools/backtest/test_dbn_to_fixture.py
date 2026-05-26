@@ -1,4 +1,10 @@
-from dbn_to_fixture import diff_book
+from dbn_to_fixture import diff_book, _aggressor
+
+def test_aggressor_polarity():
+    assert _aggressor("B") == "Buy"
+    assert _aggressor("A") == "Sell"
+    assert _aggressor("N") == "Unknown"
+    assert _aggressor("X") == "Unknown"
 
 def test_diff_emits_add_update_delete():
     prev = {"Bid": {21050.00: 10}, "Ask": {21050.25: 5}}
