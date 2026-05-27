@@ -46,6 +46,12 @@ public sealed class OrderBook
     public int SpreadTicks
         => (_bids.Count == 0 || _asks.Count == 0) ? 0 : BestAsk.price.Ticks - BestBid.price.Ticks;
 
+    /// <summary>Top-n bid levels, best (highest) first. Read-only; for display/diagnostics.</summary>
+    public IReadOnlyList<(Px price, int size)> TopBids(int n) => Top(_bids, n);
+
+    /// <summary>Top-n ask levels, best (lowest) first. Read-only; for display/diagnostics.</summary>
+    public IReadOnlyList<(Px price, int size)> TopAsks(int n) => Top(_asks, n);
+
     /// <summary>Clear + rebuild from a full snapshot, then cap each side to depthLevels.</summary>
     public void ApplySnapshot(SnapshotEvent s)
     {
@@ -132,5 +138,17 @@ public sealed class OrderBook
         int b = BidDepthNear(center, ticks);
         int a = AskDepthNear(center, ticks);
         return (b + a) == 0 ? 0m : (decimal)(b - a) / (b + a);
+    }
+
+    private static IReadOnlyList<(Px price, int size)> Top(SortedDictionary<int, int> book, int n)
+    {
+        if (n <= 0 || book.Count == 0) return System.Array.Empty<(Px, int)>();
+        var list = new List<(Px price, int size)>(System.Math.Min(n, book.Count));
+        foreach (var kv in book)          // sorted by comparer: bids desc, asks asc
+        {
+            list.Add((new Px(kv.Key), kv.Value));
+            if (list.Count >= n) break;
+        }
+        return list;
     }
 }
