@@ -1,6 +1,7 @@
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
+using SignalBot.App.Tui;
 using SignalBot.Core.Models;
 using SignalBot.Core.Time;
 using SignalBot.Signals;
@@ -19,12 +20,15 @@ public sealed class ProcessingLoop
     private readonly ChannelReader<MarketDataEvent> _input;
     private readonly EventDrivenClock _clock;
     private readonly SignalEngine _engine;
+    private readonly UiSnapshotPublisher? _uiPublisher;
 
-    public ProcessingLoop(ChannelReader<MarketDataEvent> input, EventDrivenClock clock, SignalEngine engine)
+    public ProcessingLoop(ChannelReader<MarketDataEvent> input, EventDrivenClock clock, SignalEngine engine,
+        UiSnapshotPublisher? uiPublisher = null)
     {
         _input = input;
         _clock = clock;
         _engine = engine;
+        _uiPublisher = uiPublisher;
     }
 
     public async Task RunAsync(CancellationToken ct)
@@ -33,6 +37,8 @@ public sealed class ProcessingLoop
         {
             _clock.Advance(ev.FeedTimeUtc); // FIRST — before any book/window/score logic.
             _engine.OnEvent(ev);
+            _uiPublisher?.Observe(ev);
         }
+        _uiPublisher?.Flush();
     }
 }
