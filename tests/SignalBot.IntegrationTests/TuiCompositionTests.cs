@@ -9,6 +9,7 @@ using Xunit;
 
 namespace SignalBot.IntegrationTests;
 
+[Collection("WebApp")]
 public sealed class TuiCompositionTests
 {
     private static WebApplicationFactory<Program> Factory(bool tuiEnabled) =>
