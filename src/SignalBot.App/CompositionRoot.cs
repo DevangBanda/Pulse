@@ -16,8 +16,23 @@ public static partial class CompositionRoot
     {
         var builder = WebApplication.CreateBuilder(args);
 
+        bool tuiEnabled = builder.Configuration.GetValue<bool>("SignalBot:Tui:Enabled");
         builder.Host.UseSerilog((ctx, lc) =>
-            lc.ReadFrom.Configuration(ctx.Configuration));
+        {
+            if (tuiEnabled)
+            {
+                // TUI owns the console; log to file only so Live output is not corrupted.
+                lc.MinimumLevel.Information()
+                  .WriteTo.File(
+                      ctx.Configuration["SignalBot:Tui:LogFilePath"] ?? "logs/signalbot-tui-.log",
+                      rollingInterval: RollingInterval.Day,
+                      retainedFileCountLimit: 7);
+            }
+            else
+            {
+                lc.ReadFrom.Configuration(ctx.Configuration);
+            }
+        });
 
         RegisterConfig(builder);
         RegisterInfrastructure(builder.Services);

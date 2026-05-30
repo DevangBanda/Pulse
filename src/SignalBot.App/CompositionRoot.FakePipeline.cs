@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using SignalBot.Absorption;
 using SignalBot.App.Alerts;
 using SignalBot.App.Hosting;
+using SignalBot.App.Tui;
 using SignalBot.App.Web;
 using SignalBot.Core.Channels;
 using SignalBot.Core.Config;
@@ -16,6 +17,7 @@ using SignalBot.Journal;
 using SignalBot.Levels;
 using SignalBot.MarketData;
 using SignalBot.Signals;
+using Spectre.Console;
 
 namespace SignalBot.App;
 
@@ -33,6 +35,8 @@ public static partial class CompositionRoot
     {
         var levelFile = config["Levels:FilePath"] ?? "config/manual-levels.json";
         var symbols = config.GetSection("MarketData:Symbols").Get<string[]>() ?? new[] { "ES" };
+
+        bool tuiEnabled = config.GetValue<bool>("SignalBot:Tui:Enabled");
 
         // Levels module (file-based).
         services.AddSingleton<LevelValidator>();
@@ -89,6 +93,8 @@ public static partial class CompositionRoot
             if (cfg.Desktop) sinks.Add(new SignalBot.Alerts.DesktopNotificationSink(log));
             if (cfg.Sound) sinks.Add(new SignalBot.Alerts.SoundSink(
                 string.IsNullOrWhiteSpace(cfg.SoundPath) ? null : cfg.SoundPath, log));
+            var tuiFeed = sp.GetService<SignalFeed>();
+            if (tuiFeed is not null) sinks.Add(new TuiAlertSink(tuiFeed));
             return sinks;
         });
         services.AddSingleton<SignalBot.Alerts.AlertDispatcher>();
@@ -146,7 +152,8 @@ public static partial class CompositionRoot
         services.AddSingleton<ProcessingLoop>(sp => new ProcessingLoop(
             sp.GetRequiredService<Channel<MarketDataEvent>>().Reader,
             (EventDrivenClock)sp.GetRequiredService<IClock>(),
-            sp.GetRequiredService<SignalEngine>()));
+            sp.GetRequiredService<SignalEngine>(),
+            uiPublisher: sp.GetService<UiSnapshotPublisher>()));
 
         // MarketData adapter selection (Foundation §Config: MarketData:Source = "fake"|"dtc").
         services.AddSingleton<IMarketDataAdapter>(sp =>
@@ -193,6 +200,45 @@ public static partial class CompositionRoot
                 sp.GetRequiredService<ProcessingLoop>(),
                 symbols,
                 sp.GetRequiredService<ILogger<AdapterHostedService>>()));
+
+        if (tuiEnabled)
+        {
+            services.AddSingleton(_ => Channel.CreateBounded<UiSnapshot>(
+                new BoundedChannelOptions(1)
+                {
+                    FullMode = BoundedChannelFullMode.DropOldest,
+                    SingleReader = true,
+                    SingleWriter = true,
+                }));
+
+            services.AddSingleton<UiStateAggregator>(sp =>
+            {
+                var cfg = sp.GetRequiredService<AppConfig>();
+                var inst = cfg.Instruments.Count > 0 ? cfg.Instruments[0] : null;
+                string sym = cfg.Tui.Symbol ?? inst?.Symbol ?? symbols[0];
+                decimal tick = inst?.TickSize ?? 0.25m;
+                return new UiStateAggregator(sym, tick, cfg.Tui.DepthLevels, cfg.Tui.RecentTrades);
+            });
+
+            services.AddSingleton<SignalFeed>(sp =>
+                new SignalFeed(sp.GetRequiredService<AppConfig>().Tui.RecentSignals));
+
+            services.AddSingleton<UiSnapshotPublisher>(sp => new UiSnapshotPublisher(
+                sp.GetRequiredService<UiStateAggregator>(),
+                sp.GetRequiredService<Channel<UiSnapshot>>().Writer,
+                sp.GetRequiredService<AppConfig>().Tui.SnapshotThrottleMs));
+
+            services.AddSingleton<TuiRenderer>();
+
+            services.AddHostedService(sp => new TuiHostedService(
+                sp.GetRequiredService<Channel<UiSnapshot>>().Reader,
+                sp.GetRequiredService<SignalFeed>(),
+                sp.GetRequiredService<TuiRenderer>(),
+                AnsiConsole.Console,
+                Serilog.Log.Logger,
+                sp.GetRequiredService<AppConfig>().Tui.RefreshHz,
+                System.Console.IsOutputRedirected));
+        }
 
         return services;
     }
