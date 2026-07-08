@@ -18,7 +18,7 @@ if (Test-Path "web/dist") {
     Copy-Item -Recurse -Force web/dist/* src/SignalBot.App/wwwroot/
 }
 
-dotnet publish src/SignalBot.App -c Release -r win-x64 `
+dotnet publish src/SignalBot.App -c Release -r win-x64 -f net8.0-windows `
   --self-contained true `
   -p:PublishSingleFile=true `
   -p:IncludeNativeLibrariesForSelfExtract=true `
@@ -32,6 +32,21 @@ New-Item -ItemType Directory -Force -Path "$out\config","$out\data","$out\data\b
 Copy-Item config\manual-levels.json     "$out\config\" -ErrorAction SilentlyContinue
 Copy-Item config\signal-thresholds.json "$out\config\" -ErrorAction SilentlyContinue
 Copy-Item config\instruments.json       "$out\config\" -ErrorAction SilentlyContinue
+
+# Convenience launcher for the Part A (fake-feed) acceptance pass. The shipped
+# appsettings.json defaults Source=dtc (real Sierra Chart); this script flips it to
+# the scripted fake feed without editing config, matching manual_testing_guide §A.
+# Full-path exe form (this host disables current-dir exe search; a bare name fails),
+# pushd so config/ data/ logs/ resolve, written CRLF/ASCII for reliable cmd parsing.
+$runFake = @(
+  '@echo off',
+  'REM Part A acceptance: scripted fake feed (no live market needed).',
+  'set "ASPNETCORE_URLS=http://localhost:5000"',
+  'pushd "%~dp0"',
+  '"%~dp0SignalBot.App.exe" --SignalBot:MarketData:Source=fake %*',
+  'popd'
+) -join "`r`n"
+[IO.File]::WriteAllText("$out\run-part-a.cmd", $runFake + "`r`n", [Text.Encoding]::ASCII)
 
 Write-Host "==> Release ready at $out"
 Get-ChildItem $out

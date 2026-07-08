@@ -1,0 +1,10 @@
+{
+  "date": "2026-06-22",
+  "levels": [
+    { "source_symbol": "NDX", "trade_symbol": "NQ", "level": 30911.00, "type": "CALL_WALL", "bias": "RESISTANCE", "strength": 8, "notes": "fill in real GEX levels" },
+    { "source_symbol": "NDX", "trade_symbol": "NQ", "level": 30942.00, "type": "CALL_WALL",  "bias": "RESISTANCE",    "strength": 8, "notes": "" },
+ { "source_symbol": "NDX", "trade_symbol": "NQ", "level": 30525.00, "type": "PUT_WALL", "bias": "SUPPORT", "strength": 8, "notes": "fill in real GEX levels" },
+    { "source_symbol": "NDX", "trade_symbol": "NQ", "level": 30744.00, "type": "PUT_WALL",  "bias": "SUPPORT",    "strength": 8, "notes": "" }
+
+  ]
+}

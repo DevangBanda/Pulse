@@ -2,6 +2,11 @@
   <PropertyGroup>
     <TargetFrameworks>net8.0;net8.0-windows</TargetFrameworks>
     <UseWindowsForms Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0-windows'))">true</UseWindowsForms>
+    <!-- The WINDOWS compile symbol is NOT auto-defined for the bare net8.0-windows
+         TFM in this build, so the #if WINDOWS desktop-toast path (DesktopNotificationSink
+         / WindowsToast) was silently compiled out. Define it explicitly for the
+         Windows TFM so the NotifyIcon balloon actually fires. -->
+    <DefineConstants Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0-windows'))">$(DefineConstants);WINDOWS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Serilog" Version="4.0.2" />

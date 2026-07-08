@@ -1,9 +1,11 @@
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
 using System.Reflection;
 
 namespace SignalBot.Journal.Data;
 
-public sealed class MigrationRunner(SqliteConnectionFactory factory) : IMigrationRunner
+public sealed class MigrationRunner(SqliteConnectionFactory factory, ILogger<MigrationRunner>? logger = null)
+    : IMigrationRunner
 {
     public async Task RunAsync(CancellationToken ct = default)
     {
@@ -14,6 +16,7 @@ public sealed class MigrationRunner(SqliteConnectionFactory factory) : IMigratio
         var applied = GetAppliedVersions(conn);
         var migrations = DiscoverMigrations();
 
+        var newlyApplied = new List<int>();
         foreach (var (version, sql) in migrations.Where(m => !applied.Contains(m.version)))
         {
             ct.ThrowIfCancellationRequested();
@@ -23,6 +26,7 @@ public sealed class MigrationRunner(SqliteConnectionFactory factory) : IMigratio
                 ExecuteSql(conn, tx, sql);
                 RecordVersion(conn, tx, version);
                 tx.Commit();
+                newlyApplied.Add(version);
             }
             catch
             {
@@ -30,6 +34,16 @@ public sealed class MigrationRunner(SqliteConnectionFactory factory) : IMigratio
                 throw;
             }
         }
+
+        int currentVersion = newlyApplied.Count > 0
+            ? newlyApplied[^1]
+            : (applied.Count > 0 ? applied.Max() : 0);
+
+        if (newlyApplied.Count > 0)
+            logger?.LogInformation("Migrations applied: {Count} new ({Versions}); schema now at version {Version}.",
+                newlyApplied.Count, string.Join(",", newlyApplied), currentVersion);
+        else
+            logger?.LogInformation("Migrations applied: 0 new; schema already at version {Version}.", currentVersion);
     }
 
     private static void EnsureSchemaVersionTable(SqliteConnection conn)

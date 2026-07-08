@@ -20,6 +20,26 @@ try
         ? bd
         : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath)) ?? "data", "backups");
     var retention = int.TryParse(configuration["Backup:RetentionCount"], out var r) ? r : 7;
+
+    // Checkpoint any WAL left by a prior (possibly unclean) shutdown INTO signals.db
+    // before copying, so the backup is a complete point-in-time file (the copy only
+    // takes the .db, not the -wal). No-op when there is nothing to merge.
+    if (File.Exists(dbPath))
+    {
+        try
+        {
+            var factory = app.Services.GetRequiredService<SignalBot.Journal.Data.SqliteConnectionFactory>();
+            using var conn = factory.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+            cmd.ExecuteNonQuery();
+        }
+        catch (Exception ckEx)
+        {
+            Log.Warning(ckEx, "Pre-backup WAL checkpoint failed (best-effort); backup may omit WAL-only rows.");
+        }
+    }
+
     var backup = SignalBot.Journal.DbBackupService.BackupOnStart(dbPath, backupDir, retention, DateTime.UtcNow);
     if (backup is not null)
         Log.Information("DB backup created at {BackupPath}", backup);

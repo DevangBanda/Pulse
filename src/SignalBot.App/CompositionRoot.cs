@@ -119,6 +119,10 @@ public static partial class CompositionRoot
         services.AddSingleton<SignalBot.Levels.LevelManager>();
 
         services.AddSingleton<SignalBot.App.Web.MetricsRegistry>();
+
+        // Checkpoint the WAL into signals.db on graceful shutdown (registered here,
+        // before the pipeline's consumers, so its StopAsync runs after they drain).
+        services.AddHostedService<SignalBot.App.Hosting.DbCheckpointHostedService>();
     }
 
     private static void ValidateConfig(WebApplication app)

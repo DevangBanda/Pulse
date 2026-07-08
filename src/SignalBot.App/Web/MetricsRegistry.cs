@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using SignalBot.Core.Diagnostics;
 
 namespace SignalBot.App.Web;
 
@@ -21,7 +22,7 @@ public sealed record MetricsSnapshot(
     long WsDroppedTotal,
     long InputOverloadTotal);
 
-public sealed class MetricsRegistry
+public sealed class MetricsRegistry : IEngineMetrics
 {
     private readonly ConcurrentDictionary<string, double> _eventsPerSec = new();
     private readonly ConcurrentDictionary<string, int> _channelDepths = new();
@@ -48,6 +49,10 @@ public sealed class MetricsRegistry
 
     public void IncSignalSuppressed(string reason) =>
         _signalsSuppressed.AddOrUpdate(reason, 1, (_, v) => v + 1);
+
+    // IEngineMetrics — called from the engine on the processing thread.
+    public void OnSignalEmitted(string symbol, string direction) => IncSignalEmitted(symbol, direction);
+    public void OnSignalSuppressed(string reason) => IncSignalSuppressed(reason);
 
     public void IncReconnect() => Interlocked.Increment(ref _reconnects);
     public void IncAlertDropped() => Interlocked.Increment(ref _alertDropped);

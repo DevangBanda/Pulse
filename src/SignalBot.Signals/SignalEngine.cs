@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using SignalBot.Absorption;
 using SignalBot.Core.Channels;
 using SignalBot.Core.Config;
+using SignalBot.Core.Diagnostics;
 using SignalBot.Core.Enums;
 using SignalBot.Core.Features;
 using SignalBot.Core.Models;
@@ -57,6 +58,7 @@ public sealed class SignalEngine
     private readonly ChannelWriter<AlertMessage> _alerts;
     private readonly ChannelWriter<WsMessage> _ws;
     private readonly Func<FeedHealthState> _healthProvider;
+    private readonly IEngineMetrics _metrics;
 
     private long _wsSeq;
     private int _watchCount;
@@ -88,7 +90,8 @@ public sealed class SignalEngine
         ChannelWriter<JournalMsg> journal,
         ChannelWriter<AlertMessage> alerts,
         ChannelWriter<WsMessage> ws,
-        Func<FeedHealthState> healthProvider)
+        Func<FeedHealthState> healthProvider,
+        IEngineMetrics? metrics = null)
     {
         _clock = clock;
         _book = book;
@@ -107,6 +110,7 @@ public sealed class SignalEngine
         _alerts = alerts;
         _ws = ws;
         _healthProvider = healthProvider;
+        _metrics = metrics ?? NullEngineMetrics.Instance;
     }
 
     /// <summary>All signals emitted (for test assertions).</summary>
@@ -176,21 +180,31 @@ public sealed class SignalEngine
         if (final < _config.Thresholds.MinFinalScore)
         {
             _watchCount++;
+            _metrics.OnSignalSuppressed("below_threshold");
             return;
         }
 
         // Cooldown + daily cap (event time).
         if (!_cooldown.Allow(abs.Symbol, level.Id, abs.Direction, now, _config.Thresholds.CooldownSeconds))
+        {
+            _metrics.OnSignalSuppressed("cooldown");
             return;
+        }
         if (!_dailyCap.Allow(abs.Symbol, now, _config.Thresholds.MaxSignalsPerSymbolPerDay, _config.TimezoneId))
+        {
+            _metrics.OnSignalSuppressed("daily_cap");
             return;
+        }
 
         // Health gate: feed Connected + spread sane.
         // Prefer the state tracked from FeedStatusEvent (hot-path events);
         // fall back to the injected provider (used by live adapter + harness overrides).
         FeedHealthState currentHealth = _trackedFeedHealth ?? _healthProvider();
         if (!_healthGate.CanEmit(currentHealth, _book.SpreadTicks, MaxSpreadTicks))
+        {
+            _metrics.OnSignalSuppressed("health_gate");
             return;
+        }
 
         var (entry, invalidation, t1, t2) = _references.Compute(
             abs.Direction, level.LevelPrice, abs.ReferencePrice, inst,
@@ -225,6 +239,7 @@ public sealed class SignalEngine
     private void Emit(TradingSignal signal)
     {
         _emittedForTest.Add(signal);
+        _metrics.OnSignalEmitted(signal.Symbol, signal.Direction.ToString());
 
         // Journal: TryWrite (non-blocking; unbounded channel in V0).
         _journal.TryWrite(new SignalJournalMsg(signal));

@@ -167,7 +167,7 @@ public static partial class CompositionRoot
                     new TcpDtcConnection(),
                     new SignalBot.MarketData.Dtc.BackoffDelayScheduler(),
                     TimeProvider.System),
-                _ => FakeMarketDataAdapter.ScriptedBuyersNotRewarded(symbols[0], 6425.00m),
+                _ => FakeMarketDataAdapter.ScriptedBuyersNotRewarded(symbols[0], 6425.00m, DateTime.UtcNow),
             };
             return marketDataAdapter;
         });

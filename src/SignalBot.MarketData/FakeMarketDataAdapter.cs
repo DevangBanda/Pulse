@@ -34,16 +34,33 @@ public sealed class FakeMarketDataAdapter : IMarketDataAdapter
     public static FakeMarketDataAdapter FromFixture(string path)
         => new(SessionFixtureReader.ReadFile(path));
 
-    public static FakeMarketDataAdapter ScriptedBuyersNotRewarded(string symbol, decimal levelPrice)
+    public static FakeMarketDataAdapter ScriptedBuyersNotRewarded(string symbol, decimal levelPrice,
+        DateTime? baseTimeUtc = null)
     {
-        var t0 = new DateTime(2026, 6, 28, 15, 0, 0, DateTimeKind.Utc);
+        // Default: hardcoded date used by the regression test (ScriptedScenarioFiresTests).
+        // Pass baseTimeUtc: DateTime.UtcNow when running live so the EventDrivenClock
+        // (already advanced to wall-clock time in Program.cs) can advance forward and
+        // the absorption engine's 5-second window sees the trades as "now".
+        var t0 = baseTimeUtc ?? new DateTime(2026, 6, 28, 15, 0, 0, DateTimeKind.Utc);
         var bid = levelPrice - 0.25m;
+
+        // The real SignalEngine only populates its OrderBook from Snapshot/Level2
+        // events (Quote/Trade do not touch the book). The AbsorptionEngine needs a
+        // populated book to establish its window-start reference and to measure the
+        // resting ask size that gets absorbed. So the scenario MUST open with a depth
+        // snapshot: bid below the level, a large resting ask wall AT the resistance.
         var events = new List<MarketDataEvent>
         {
-            new QuoteEvent(symbol, t0, t0, 1, bid, 120, levelPrice, 800),
-            new TradeEvent(symbol, t0.AddMilliseconds(500), t0.AddMilliseconds(500), 2, levelPrice, 300, AggressorSide.Buy, bid, levelPrice),
-            new TradeEvent(symbol, t0.AddMilliseconds(1000), t0.AddMilliseconds(1000), 3, levelPrice, 350, AggressorSide.Buy, bid, levelPrice),
-            new TradeEvent(symbol, t0.AddMilliseconds(1500), t0.AddMilliseconds(1500), 4, levelPrice, 500, AggressorSide.Buy, bid, levelPrice),
+            new FeedStatusEvent(symbol, t0, t0, 0, FeedHealthState.Connected, ""),
+            new SnapshotEvent(symbol, t0, t0, 1,
+                new[] { new DepthLevel(bid, 120) },
+                new[] { new DepthLevel(levelPrice, 800) }),
+            new QuoteEvent(symbol, t0, t0, 2, bid, 120, levelPrice, 800),
+            // Aggressive buyers hit the resistance ask but price never advances and the
+            // wall holds → buyers-not-rewarded. Cumulative 5s buy volume 1150 ≥ ES gate (500).
+            new TradeEvent(symbol, t0.AddMilliseconds(500), t0.AddMilliseconds(500), 3, levelPrice, 300, AggressorSide.Buy, bid, levelPrice),
+            new TradeEvent(symbol, t0.AddMilliseconds(1000), t0.AddMilliseconds(1000), 4, levelPrice, 350, AggressorSide.Buy, bid, levelPrice),
+            new TradeEvent(symbol, t0.AddMilliseconds(1500), t0.AddMilliseconds(1500), 5, levelPrice, 500, AggressorSide.Buy, bid, levelPrice),
         };
         return new FakeMarketDataAdapter(events);
     }

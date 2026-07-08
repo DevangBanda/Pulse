@@ -17,3 +17,5 @@ TestResults/
 config/nq-levels*smoke*.json
 tools/backtest/__pycache__/
 tools/backtest/.pytest_cache/
+/docs
+nul

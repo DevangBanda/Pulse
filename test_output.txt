@@ -1,0 +1,18 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  SignalBot.Core -> C:\Users\devan\Desktop\TheBot\src\SignalBot.Core\bin\Debug\net8.0\SignalBot.Core.dll
+  SignalBot.MarketData -> C:\Users\devan\Desktop\TheBot\src\SignalBot.MarketData\bin\Debug\net8.0\SignalBot.MarketData.dll
+  SignalBot.Levels -> C:\Users\devan\Desktop\TheBot\src\SignalBot.Levels\bin\Debug\net8.0\SignalBot.Levels.dll
+  SignalBot.Journal -> C:\Users\devan\Desktop\TheBot\src\SignalBot.Journal\bin\Debug\net8.0\SignalBot.Journal.dll
+  SignalBot.Absorption -> C:\Users\devan\Desktop\TheBot\src\SignalBot.Absorption\bin\Debug\net8.0\SignalBot.Absorption.dll
+  SignalBot.Alerts -> C:\Users\devan\Desktop\TheBot\src\SignalBot.Alerts\bin\Debug\net8.0\SignalBot.Alerts.dll
+  SignalBot.Signals -> C:\Users\devan\Desktop\TheBot\src\SignalBot.Signals\bin\Debug\net8.0\SignalBot.Signals.dll
+  SignalBot.App -> C:\Users\devan\Desktop\TheBot\src\SignalBot.App\bin\Debug\net8.0\SignalBot.App.dll
+  SignalBot.IntegrationTests -> C:\Users\devan\Desktop\TheBot\tests\SignalBot.IntegrationTests\bin\Debug\net8.0\SignalBot.IntegrationTests.dll
+Test run for C:\Users\devan\Desktop\TheBot\tests\SignalBot.IntegrationTests\bin\Debug\net8.0\SignalBot.IntegrationTests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, Duration: < 1 ms - SignalBot.IntegrationTests.dll (net8.0)
